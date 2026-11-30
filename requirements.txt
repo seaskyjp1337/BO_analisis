@@ -1,0 +1,5 @@
+nicegui
+pandas
+openpyxl
+xlrd
+pywebview
