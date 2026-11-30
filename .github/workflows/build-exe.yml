@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -26,8 +29,14 @@ jobs:
         run: |
           nicegui-pack --windowed --name "AnalizadorBO" --add-data "assets;assets" --add-data "core;core" --add-data "data;data" app.py
 
-      - name: Subir ejecutable descargable
-        uses: actions/upload-artifact@v4
+      - name: Comprimir en 7z (evita bloqueo de DLLs en Windows)
+        run: |
+          7z a AnalizadorBO-Windows.7z .\dist\AnalizadorBO\*
+
+      - name: Publicar Release automática
+        uses: softprops/action-gh-release@v2
         with:
-          name: AnalizadorBO-Windows
-          path: dist/AnalizadorBO/
+          tag_name: latest
+          name: Versión Actualizada (Windows)
+          files: AnalizadorBO-Windows.7z
+          prerelease: false
