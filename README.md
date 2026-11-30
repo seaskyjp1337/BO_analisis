@@ -11,4 +11,5 @@
 '''
 
 
-
+##Para desbloquear de golpe en un PC nuevo
+Get-ChildItem -Path "C:\Ruta\A\AnalizadorBO" -Recurse | Unblock-File
