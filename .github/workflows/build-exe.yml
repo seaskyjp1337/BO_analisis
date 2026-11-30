@@ -12,10 +12,10 @@ jobs:
       - name: Descargar código del repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Python 3.12
+      - name: Configurar Python 3.12.8
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.12.8'
 
       - name: Instalar dependencias y PyInstaller
         run: |
