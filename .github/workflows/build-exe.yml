@@ -1,0 +1,42 @@
+name: Compilar App Windows (.exe)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12.8
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Instalar dependencias y PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Empaquetar ejecutable con NiceGUI
+        run: |
+          nicegui-pack --windowed --name "AnalizadorBO" --add-data "assets;assets" --add-data "core;core" --add-data "data;data" app.py
+
+      - name: Comprimir en 7z (evita bloqueo de DLLs en Windows)
+        run: |
+          7z a AnalizadorBO-Windows.7z .\dist\AnalizadorBO\*
+
+      - name: Publicar Release automática
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Versión Actualizada (Windows)
+          files: AnalizadorBO-Windows.7z
+          prerelease: false

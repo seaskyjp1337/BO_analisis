@@ -1,5 +1,6 @@
 import bisect
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
@@ -13,10 +14,19 @@ from core.db_manager import (
     obtener_departamentos,
 )
 
+# --- DETECCIÓN DE RUTAS (MODO DESARROLLO VS. .EXE EMPAQUETADO) ---
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys._MEIPASS)
+    APP_DATA_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+    APP_DATA_DIR = BASE_DIR
+
+ASSETS_DIR = BASE_DIR / "assets"
+ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+
 # --- INICIALIZACIÓN DE BD Y ARCHIVOS ESTÁTICOS ---
 inicializar_bd()
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
-ASSETS_DIR.mkdir(exist_ok=True)
 app.add_static_files("/assets", str(ASSETS_DIR))
 
 estado = {

@@ -1,12 +1,31 @@
+import shutil
 import sqlite3
+import sys
+from pathlib import Path
 import pandas as pd
 
-DB_PATH = "data/maestro_ventas.db"
+if getattr(sys, "frozen", False):
+    # Carpeta persistente junto a AnalizadorBO.exe
+    DATA_DIR = Path(sys.executable).resolve().parent / "data"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DB_PATH = DATA_DIR / "maestro_ventas.db"
+
+    # Si es la primera ejecución en este PC, copia la BD plantilla incluida en el paquete
+    bundled_db = Path(sys._MEIPASS) / "data" / "maestro_ventas.db"
+    if not DB_PATH.exists() and bundled_db.exists():
+        shutil.copy2(bundled_db, DB_PATH)
+else:
+    # Modo desarrollo
+    DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DB_PATH = DATA_DIR / "maestro_ventas.db"
+
 
 def _conectar() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
 
 def inicializar_bd():
     """Asegura que las tablas articulo y vendedor existan con su estructura correcta."""
@@ -42,6 +61,7 @@ def inicializar_bd():
             """
         )
 
+
 def obtener_catalogo() -> pd.DataFrame:
     with _conectar() as conn:
         return pd.read_sql(
@@ -49,10 +69,12 @@ def obtener_catalogo() -> pd.DataFrame:
             conn,
         )
 
+
 def obtener_departamentos() -> list[dict]:
     with _conectar() as conn:
         df = pd.read_sql("SELECT DISTINCT dpt, nombre_dpt FROM catalogo_fdp ORDER BY dpt", conn)
         return df.to_dict("records")
+
 
 def obtener_vendedores() -> pd.DataFrame:
     with _conectar() as conn:
@@ -60,6 +82,7 @@ def obtener_vendedores() -> pd.DataFrame:
             "SELECT idVendedor, nombreVendedor FROM vendedor ORDER BY idVendedor",
             conn,
         )
+
 
 def guardar_fdp_en_catalogo(fdp: int, nombre_fdp: str, dpt: int, nombre_dpt: str):
     with _conectar() as conn:
@@ -75,6 +98,7 @@ def guardar_fdp_en_catalogo(fdp: int, nombre_fdp: str, dpt: int, nombre_dpt: str
             (fdp, nombre_fdp.strip(), dpt, nombre_dpt.strip()),
         )
 
+
 def guardar_vendedor(id_vendedor: int, nombre_vendedor: str):
     with _conectar() as conn:
         conn.execute(
@@ -87,6 +111,7 @@ def guardar_vendedor(id_vendedor: int, nombre_vendedor: str):
             (int(id_vendedor), nombre_vendedor.strip()),
         )
 
+
 def registrar_vendedores_nuevos(ids_vendedor: list[int]):
     """Auto-registra en SQLite los códigos de vendedor nuevos sin sobrescribir los nombres ya editados."""
     registros = [(int(cod), f"Vendedor {int(cod)}") for cod in ids_vendedor if pd.notna(cod)]
@@ -96,6 +121,7 @@ def registrar_vendedores_nuevos(ids_vendedor: list[int]):
                 "INSERT OR IGNORE INTO vendedor (idVendedor, nombreVendedor) VALUES (?, ?)",
                 registros,
             )
+
 
 def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
     """Inserta o actualiza en lote los artículos (idArticulo, nombreArticulo, fdp) cuya FDP exista en catalogo_fdp."""
