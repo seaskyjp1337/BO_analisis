@@ -1,4 +1,4 @@
-#!C:\Users\jordanmarc\OneDrive - MediaMarktSaturn\Escritorio\Mi_app_ventas\.venv\Scripts\python.exe
+#!C:\Mi_app_ventas\.venv\Scripts\python.exe
 # -*- coding: utf-8 -*-
 from __future__ import print_function
 """

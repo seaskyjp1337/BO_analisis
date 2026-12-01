@@ -1,2 +1,2 @@
-__version__="3.1.1"
-__git_version__="3dcc6fbbbebc5e85dd3e83fe49b382ca7735cae1"
+__version__="3.1.2"
+__git_version__="c00460c6f8607524c07f0b506fb232256e1dded2"

@@ -52,7 +52,7 @@ from ._types import (
     SyncByteStream,
     TimeoutTypes,
 )
-from ._urls import URL, QueryParams
+from ._urls import URL, QueryParams, host_header
 from ._utils import URLPattern, get_environment_proxies
 
 if TYPE_CHECKING:
@@ -403,6 +403,8 @@ class BaseClient:
         Merge a headers argument together with any headers on the client,
         to create the headers used for the outgoing request.
         """
+        if headers is None:
+            return self.headers
         merged_headers = Headers(self.headers)
         merged_headers.update(headers)
         return merged_headers
@@ -528,7 +530,7 @@ class BaseClient:
                 headers.pop("Authorization", None)
 
             # Update the Host header.
-            headers["Host"] = url.netloc.decode("ascii")
+            headers["Host"] = host_header(url).decode("ascii")
 
         if method != request.method and method == "GET":
             # If we've switch to a 'GET' request, then strip any headers which
@@ -1073,6 +1075,9 @@ class Client(BaseClient):
 
         response.request = request
         response.stream = BoundSyncStream(response.stream, start=start)
+        if response.is_closed:
+            # A response that arrives closed never closes its stream, so its time is recorded here.
+            response.stream.elapsed = datetime.timedelta(seconds=time.perf_counter() - start)
         self.cookies.extract_cookies(response)
         response.default_encoding = self._default_encoding
 
@@ -1911,6 +1916,9 @@ class AsyncClient(BaseClient):
         assert isinstance(response.stream, AsyncByteStream)
         response.request = request
         response.stream = BoundAsyncStream(response.stream, start=start)
+        if response.is_closed:
+            # A response that arrives closed never closes its stream, so its time is recorded here.
+            response.stream.elapsed = datetime.timedelta(seconds=time.perf_counter() - start)
         self.cookies.extract_cookies(response)
         response.default_encoding = self._default_encoding
 
