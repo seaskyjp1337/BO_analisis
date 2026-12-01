@@ -22,10 +22,12 @@ Aplicación de escritorio en Python y NiceGUI para procesar exportaciones de Bus
   _py -m venv .venv_
 
 3. **Instalar las dependencias del proyecto:**
-  _.\.venv\Scripts\python.exe -m pip install --upgrade pip_
-  _.\.venv\Scripts\python.exe -m pip install -r requirements.txt_
+   _py -m venv .venv --clear_
+   _.\.venv\Scripts\python.exe -m ensurepip --upgrade_
+   _.\.venv\Scripts\python.exe -m pip install --upgrade pip_
+   _.\.venv\Scripts\python.exe -m pip install -r requirements.txt_
    
-4. **Iniciar la aplicación**
+5. **Iniciar la aplicación**
   .\.venv\Scripts\python.exe app.py
 
 ### Actualizar el proyecto dia a dia
