@@ -1,6 +1,6 @@
-﻿# BO\_analisis
+# **BO\_analisis**
 
-# Analizador BO — Guía de Instalación y Actualización
+**Analizador BO — Guía de Instalación y Actualización**
 
 Aplicación de escritorio en Python y NiceGUI para procesar exportaciones de BusinessObjects y analizar ventas por departamento, familia (FDP) y vendedor.
 
@@ -15,17 +15,17 @@ Aplicación de escritorio en Python y NiceGUI para procesar exportaciones de Bus
 ### Pasos de configuración (solo la primera vez)
 
 1. **Clonar el repositorio:**
-   en powershell
+   en powershell:
    _git clone [https://github.com/seaskyjp1337/BO_analisis.git](https://github.com/seaskyjp1337/BO_analisis.git)_
    _cd BO_analisis_
-2. **Crear el entorno virtual local (.\.venv):**
+3. **Crear el entorno virtual local (.\.venv):**
   _py -m venv .venv_
 
-3. **Instalar las dependencias del proyecto:**
-   _py -m venv .venv --clear_
-   _.\.venv\Scripts\python.exe -m ensurepip --upgrade_
-   _.\.venv\Scripts\python.exe -m pip install --upgrade pip_
-   _.\.venv\Scripts\python.exe -m pip install -r requirements.txt_
+4. **Instalar las dependencias del proyecto:**
+   - _py -m venv .venv --clear_
+   - _.\.venv\Scripts\python.exe -m ensurepip --upgrade_
+   - _.\.venv\Scripts\python.exe -m pip install --upgrade pip_
+   - _.\.venv\Scripts\python.exe -m pip install -r requirements.txt_
    
 5. **Iniciar la aplicación**
   .\.venv\Scripts\python.exe app.py
