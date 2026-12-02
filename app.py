@@ -434,6 +434,15 @@ def abrir_detalle_ticket(ticket_id: str):
 
     tabs.set_value(tab_ticket)
 
+def actualizar_visibilidad_tab_ticket(e=None):
+    actual = e.value if e is not None else tabs.value
+    # En NiceGUI e.value puede ser el objeto ui.tab o su nombre str ("Análisis Vendedor" / "Detalle Ticket")
+    visible = actual in (tab_vendedor, tab_ticket, "Análisis Vendedor", "Detalle Ticket")
+    if visible:
+        tab_ticket.classes(remove="tab-ticket-oculta")
+    else:
+        tab_ticket.classes(add="tab-ticket-oculta")
+
 # --- 5. GESTIÓN DE CATÁLOGO Y CARGA DE ARCHIVO ---
 def al_escribir_dpt(e):
     texto = "".join(c for c in str(e.args or "") if c.isdigit())[:3]
@@ -497,7 +506,9 @@ def refrescar_pendientes_ui():
                         return
                     guardar_y_reclasificar(f, n, int(selector.value))
 
-                ui.button("Asignar", icon="check", on_click=asignar_rapido).props("rounded unelevated color=emerald").classes("px-4")
+                ui.button("Asignar", icon="check", on_click=asignar_rapido).props(
+                    "rounded unelevated color=positive"
+                ).classes("text-white font-bold px-4 shadow-sm")
 
 async def cargar_bo(e: events.UploadEventArguments):
     datos = await e.file.read()
@@ -539,7 +550,7 @@ def alta_fdp():
 def contenedor_tab(extra_classes: str = "") -> ui.column:
     return ui.column().classes(f"w-full max-w-7xl mx-auto px-6 pb-8 pt-4 gap-5 {extra_classes}".strip())
 
-# --- 6. INTERFAZ GRÁFICA (FLEXOKI RED + TEMA CLARO/OSCURO + DISEÑO SUAVE) ---
+# --- 6. INTERFAZ GRÁFICA (FLEXOKI RED + TEMA CLARO CORPORATIVO / OSCURO + DISEÑO SUAVE) ---
 ui.add_head_html("""
 <style>
     :root {
@@ -554,21 +565,21 @@ ui.add_head_html("""
         --flexoki-red-800: #6C201C;
         --flexoki-red-900: #3E1715;
 
-        /* Variables dinámicas Modo Claro (Flexoki Paper) */
-        --app-bg: radial-gradient(circle at top center, #FFE1D5 0%, #FFFCF0 45%, #F2F0E5 100%);
-        --card-bg: rgba(255, 252, 240, 0.92);
+        /* Variables dinámicas Modo Claro (Blanco Corporativo + Acentos Flexoki) */
+        --app-bg: #FFFFFF;
+        --card-bg: #FFFCF0;
         --card-border: rgba(175, 48, 41, 0.22);
         --card-border-sky: rgba(36, 131, 123, 0.30);
-        --card-shadow: 0 10px 28px -10px rgba(175, 48, 41, 0.14);
-        --card-shadow-hover: 0 14px 32px -10px rgba(175, 48, 41, 0.24);
-        --table-bg: rgba(255, 252, 240, 0.94);
+        --card-shadow: 0 8px 22px -10px rgba(175, 48, 41, 0.12);
+        --card-shadow-hover: 0 12px 26px -10px rgba(175, 48, 41, 0.22);
+        --table-bg: #FFFCF0;
         --table-head-bg: rgba(255, 225, 213, 0.65);
         --table-border: rgba(16, 15, 15, 0.08);
         --row-hover: rgba(255, 225, 213, 0.55);
         --sub-panel-bg: rgba(255, 225, 213, 0.35);
-        --sub-panel-inner: rgba(242, 240, 229, 0.9);
-        --input-bg: rgba(255, 252, 240, 0.92);
-        --pill-muted-bg: rgba(230, 228, 217, 0.85);
+        --sub-panel-inner: #F2F0E5;
+        --input-bg: #FFFFFF;
+        --pill-muted-bg: #E6E4D9;
 
         --fx-text: #100F0F;
         --fx-muted: #6F6E69;
@@ -587,20 +598,20 @@ ui.add_head_html("""
 
     body.body--dark {
         /* Variables dinámicas Modo Oscuro (Flexoki Black) */
-        --app-bg: radial-gradient(circle at top center, #221617 0%, #100F0F 48%, #0B0A0A 100%);
-        --card-bg: rgba(28, 27, 26, 0.88);
+        --app-bg: #100F0F;
+        --card-bg: #1C1B1A;
         --card-border: rgba(148, 40, 34, 0.45);
         --card-border-sky: rgba(58, 169, 159, 0.30);
-        --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
-        --card-shadow-hover: 0 14px 34px -10px rgba(175, 48, 41, 0.26);
-        --table-bg: rgba(28, 27, 26, 0.88);
+        --card-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+        --card-shadow-hover: 0 12px 28px -10px rgba(175, 48, 41, 0.24);
+        --table-bg: #1C1B1A;
         --table-head-bg: rgba(62, 23, 21, 0.45);
         --table-border: rgba(255, 255, 255, 0.06);
         --row-hover: rgba(62, 23, 21, 0.45);
         --sub-panel-bg: rgba(62, 23, 21, 0.25);
-        --sub-panel-inner: rgba(16, 15, 15, 0.78);
-        --input-bg: rgba(28, 27, 26, 0.82);
-        --pill-muted-bg: rgba(40, 39, 38, 0.85);
+        --sub-panel-inner: #141313;
+        --input-bg: #1C1B1A;
+        --pill-muted-bg: #282726;
 
         --fx-text: #CECDC3;
         --fx-muted: #878580;
@@ -627,10 +638,9 @@ ui.add_head_html("""
     body, .q-app, .q-table, .q-field, .q-btn, .q-tab {
         font-family: 'Presto MM Text Pro', sans-serif !important;
     }
-    body {
+    body, .q-layout, .q-page-container, .q-page {
         background: var(--app-bg) !important;
         color: var(--fx-text) !important;
-        transition: background 0.3s ease, color 0.3s ease;
     }
     .nicegui-content {
         padding: 0 !important;
@@ -650,8 +660,7 @@ ui.add_head_html("""
         border: 1px solid var(--card-border) !important;
         border-radius: 22px !important;
         box-shadow: var(--card-shadow) !important;
-        backdrop-filter: blur(12px);
-        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.3s ease !important;
+        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
     }
     .fx-card:hover {
         transform: translateY(-2px);
@@ -765,7 +774,7 @@ ui.add_head_html("""
         margin-top: 2px !important;
     }
 
-    /* Pestañas estilo cápsula suave + línea inferior corta solo en la activa */
+    /* Pestañas estilo cápsula suave + despliegue lateral de Detalle Ticket */
     .pill-tabs {
         overflow: visible !important;
     }
@@ -777,8 +786,25 @@ ui.add_head_html("""
         min-height: 38px !important;
         padding: 0 15px !important;
         margin: 0 2px !important;
-        overflow: visible !important;
-        transition: background-color 0.2s ease !important;
+        overflow: hidden !important;
+        max-width: 240px !important;
+        opacity: 1 !important;
+        transition:
+            max-width 0.25s ease,
+            padding 0.25s ease,
+            margin 0.25s ease,
+            opacity 0.2s ease,
+            background-color 0.2s ease !important;
+    }
+    .pill-tabs .q-tab.tab-ticket-oculta {
+        max-width: 0 !important;
+        min-width: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
     }
     .pill-tabs .q-tab:hover {
         background-color: rgba(255, 225, 213, 0.06) !important;
@@ -803,7 +829,7 @@ ui.add_head_html("""
 """)
 
 modo_oscuro = ui.dark_mode(value=True)
-ui.colors(primary="#AF3029", negative="#D14D41")
+ui.colors(primary="#AF3029", negative="#D14D41", positive="#24837B")
 
 def alternar_tema():
     modo_oscuro.toggle()
@@ -826,8 +852,8 @@ with ui.header().classes("bg-transparent px-6 pt-4 pb-2 shadow-none"):
                 tab_inicio = ui.tab("Inicio", icon="home")
                 tab_analisis = ui.tab("Análisis BO", icon="analytics")
                 tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
+                tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
                 tab_catalogo = ui.tab("Lista FDPs", icon="storage")
-                tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long")
 
             btn_tema = (
                 ui.button(icon="light_mode", on_click=alternar_tema)
@@ -1209,36 +1235,7 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 """,
             )
 
-    # PESTAÑA 4: CATÁLOGO MAESTRO
-    with ui.tab_panel(tab_catalogo).classes("p-0"):
-        with contenedor_tab():
-            opciones_dpt = {d["dpt"]: f"{d['dpt']} - {d['nombre_dpt']}" for d in obtener_departamentos()}
-
-            contenedor_pendientes = ui.column().classes("w-full gap-2.5 mb-2")
-            refrescar_pendientes_ui()
-
-            with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
-                ui.label("Alta o edición manual en la base de datos SQLite").classes("text-lg font-semibold fx-text")
-                with ui.row().classes("w-full gap-3 items-center"):
-                    in_fdp = ui.number("Código FDP", format="%.0f").props("outlined rounded dense").classes("w-36")
-                    in_nom_fdp = ui.input("Nombre FDP").props("outlined rounded dense").classes("flex-1")
-                    in_dpt = ui.select(opciones_dpt, label="Departamento").props("outlined rounded dense").classes("w-72")
-                    ui.button("Guardar en BD", icon="save", on_click=alta_fdp).props("rounded unelevated color=primary").classes("px-5")
-
-            cols_cat = [
-                {"name": "dpt", "label": "DPT", "field": "dpt", "sortable": True, "align": "left"},
-                {"name": "nombre_dpt", "label": "Departamento", "field": "nombre_dpt", "sortable": True, "align": "left"},
-                {"name": "fdp", "label": "FDP", "field": "fdp", "sortable": True, "align": "left"},
-                {"name": "nombre_fdp", "label": "Nombre FDP", "field": "nombre_fdp", "sortable": True, "align": "left"},
-            ]
-            tabla_cat = ui.table(
-                columns=cols_cat,
-                rows=obtener_catalogo().to_dict("records"),
-                row_key="fdp",
-                pagination=20,
-            ).classes("w-full")
-
-    # PESTAÑA 5: DETALLE DE TICKET INDIVIDUAL
+    # PESTAÑA 4: DETALLE DE TICKET INDIVIDUAL (DESPLEGABLE JUNTO A ANÁLISIS VENDEDOR)
     with ui.tab_panel(tab_ticket).classes("p-0"):
         with contenedor_tab():
             with ui.row().classes("w-full items-center justify-between"):
@@ -1308,6 +1305,37 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 "body-cell-venta_bruta",
                 '<q-td key="venta_bruta" :props="props" :class="[\'text-right font-bold\', props.row.venta_bruta < 0 ? \'fx-neg\' : \'fx-pos\']">{{ props.row.venta_bruta_txt }}</q-td>',
             )
+
+    # PESTAÑA 5: CATÁLOGO MAESTRO
+    with ui.tab_panel(tab_catalogo).classes("p-0"):
+        with contenedor_tab():
+            opciones_dpt = {d["dpt"]: f"{d['dpt']} - {d['nombre_dpt']}" for d in obtener_departamentos()}
+
+            contenedor_pendientes = ui.column().classes("w-full gap-2.5 mb-2")
+            refrescar_pendientes_ui()
+
+            with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                ui.label("Alta o edición manual en la base de datos SQLite").classes("text-lg font-semibold fx-text")
+                with ui.row().classes("w-full gap-3 items-center"):
+                    in_fdp = ui.number("Código FDP", format="%.0f").props("outlined rounded dense").classes("w-36")
+                    in_nom_fdp = ui.input("Nombre FDP").props("outlined rounded dense").classes("flex-1")
+                    in_dpt = ui.select(opciones_dpt, label="Departamento").props("outlined rounded dense").classes("w-72")
+                    ui.button("Guardar en BD", icon="save", on_click=alta_fdp).props("rounded unelevated color=primary").classes("px-5")
+
+            cols_cat = [
+                {"name": "dpt", "label": "DPT", "field": "dpt", "sortable": True, "align": "left"},
+                {"name": "nombre_dpt", "label": "Departamento", "field": "nombre_dpt", "sortable": True, "align": "left"},
+                {"name": "fdp", "label": "FDP", "field": "fdp", "sortable": True, "align": "left"},
+                {"name": "nombre_fdp", "label": "Nombre FDP", "field": "nombre_fdp", "sortable": True, "align": "left"},
+            ]
+            tabla_cat = ui.table(
+                columns=cols_cat,
+                rows=obtener_catalogo().to_dict("records"),
+                row_key="fdp",
+                pagination=20,
+            ).classes("w-full")
+
+tabs.on_value_change(actualizar_visibilidad_tab_ticket)
 
 @app.on_shutdown
 def al_cerrar_app():
