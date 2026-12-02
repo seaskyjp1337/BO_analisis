@@ -14,49 +14,56 @@ from core.db_manager import (
     obtener_departamentos,
 )
 
-# --- DETECCIÓN DE RUTAS (MODO DESARROLLO VS. .EXE EMPAQUETADO) ---
-if getattr(sys, "frozen", False):
-    BASE_DIR = Path(sys._MEIPASS)
-    APP_DATA_DIR = Path(sys.executable).resolve().parent
-else:
-    BASE_DIR = Path(__file__).resolve().parent
-    APP_DATA_DIR = BASE_DIR
-
+# --- RUTAS Y ARCHIVOS ESTÁTICOS ---
+BASE_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
-# --- INICIALIZACIÓN DE BD Y ARCHIVOS ESTÁTICOS ---
 inicializar_bd()
 app.add_static_files("/assets", str(ASSETS_DIR))
 
+_RE_FECHA_TICKET = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+_CACHE_FECHAS_TICKET: dict[str, str] = {}
+
 estado = {
     "df_lineas": pd.DataFrame(),
+    "df_fecha": pd.DataFrame(),
     "df_filtrado_bo": pd.DataFrame(),
     "df_filtrado_vend": pd.DataFrame(),
+    "indices_tickets": {},
+    "indices_vendedores": {},
+    "tickets_vendedor_cache": {},
     "sin_asignar": pd.DataFrame(),
     "fechas_unicas": [],
     "fecha_ini": None,
     "fecha_fin": None,
     "sincronizando_fecha": False,
+    "catalogo_cargado": False,
+    "mostrar_tabla_vendedores": False,
+    "ticket_activo": None,
+    "tab_ticket_visible": False,
 }
 
-# --- 1. FUNCIONES AUXILIARES ---
+# --- 1. FORMATEO Y HELPERS DE DATOS ---
 def formatear_euros(valor) -> str:
     if pd.isna(valor):
         return "0,00 €"
     return f"{float(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
 
 def formatear_entero(valor) -> str:
-    if pd.isna(valor):
-        return "0"
-    return f"{int(valor):,}".replace(",", ".")
+    return "0" if pd.isna(valor) else f"{int(valor):,}".replace(",", ".")
 
 def extraer_fecha_ticket(ticket_str: str) -> str:
-    m = re.search(r"(\d{4}-\d{2}-\d{2})", str(ticket_str))
-    return pd.to_datetime(m.group(1)).strftime("%d/%m/%Y") if m else "-"
+    s = str(ticket_str)
+    cached = _CACHE_FECHAS_TICKET.get(s)
+    if cached is not None:
+        return cached
+    m = _RE_FECHA_TICKET.search(s)
+    res = f"{m.group(3)}/{m.group(2)}/{m.group(1)}" if m else "-"
+    _CACHE_FECHAS_TICKET[s] = res
+    return res
 
 def parsear_fecha_usuario(texto: str):
-    """Acepta formatos DD/MM/YYYY, DD-MM-YYYY o YYYY-MM-DD."""
     limpio = str(texto or "").strip()
     for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
         try:
@@ -66,19 +73,35 @@ def parsear_fecha_usuario(texto: str):
     return None
 
 def actualizar_color_kpi(etiqueta: ui.label, valor: float, clase_positiva: str):
-    """Cambia dinámicamente a rojo Flexoki negativo si el valor es menor que 0."""
-    etiqueta.classes(remove=f"{clase_positiva} fx-neg")
-    etiqueta.classes(add="fx-neg" if valor < 0 else clase_positiva)
+    etiqueta.classes(remove=f"{clase_positiva} fx-neg", add="fx-neg" if valor < 0 else clase_positiva)
 
-def obtener_df_por_fecha() -> pd.DataFrame:
+def _recalcular_df_fecha():
     df = estado["df_lineas"]
-    if df.empty:
-        return df
-    f_ini = estado["fecha_ini"]
-    f_fin = estado["fecha_fin"]
-    if f_ini is None or f_fin is None or df["fecha"].isna().all():
-        return df
-    return df[df["fecha"].between(f_ini, f_fin)]
+    f_ini, f_fin = estado["fecha_ini"], estado["fecha_fin"]
+    if df.empty or f_ini is None or f_fin is None or df["fecha"].isna().all():
+        estado["df_fecha"] = df
+    else:
+        estado["df_fecha"] = df[df["fecha"].between(f_ini, f_fin)]
+
+def _preparar_tabla(
+    df: pd.DataFrame,
+    claves: list[str],
+    aggs: dict,
+    ordenar_por: str | None = None,
+    ascendente: bool = True,
+) -> pd.DataFrame:
+    """Agrupa, ordena y añade columnas formateadas para las tablas de la interfaz."""
+    grp = df.groupby(claves, as_index=False, sort=(ordenar_por is None)).agg(**aggs)
+    if ordenar_por:
+        grp = grp.sort_values(by=ordenar_por, ascending=ascendente)
+
+    for col in ("operaciones", "num_tickets", "unidades"):
+        if col in grp.columns:
+            grp[f"{col}_txt"] = [formatear_entero(v) for v in grp[col].tolist()]
+    for col in ("venta_bruta", "ticket_medio"):
+        if col in grp.columns:
+            grp[f"{col}_txt"] = [formatear_euros(v) for v in grp[col].tolist()]
+    return grp
 
 def actualizar_opciones_dpt():
     df = estado["df_lineas"]
@@ -90,49 +113,11 @@ def actualizar_opciones_dpt():
     if sel_dpt.value not in opciones:
         sel_dpt.value = "TODOS"
 
-# --- 2. CONTROL DE FILTRO DE FECHAS (SLIDER + INPUTS DE TEXTO) ---
-def inicializar_controles_fecha():
-    df = estado["df_lineas"]
-    fechas = sorted(df["fecha"].dropna().unique().tolist()) if not df.empty else []
-    estado["fechas_unicas"] = fechas
-
-    estado["sincronizando_fecha"] = True
-    try:
-        if not fechas:
-            estado["fecha_ini"] = None
-            estado["fecha_fin"] = None
-            in_fecha_ini.value = ""
-            in_fecha_fin.value = ""
-            in_fecha_ini.disable()
-            in_fecha_fin.disable()
-            slider_fechas.disable()
-            return
-
-        estado["fecha_ini"] = fechas[0]
-        estado["fecha_fin"] = fechas[-1]
-        in_fecha_ini.value = fechas[0].strftime("%d/%m/%Y")
-        in_fecha_fin.value = fechas[-1].strftime("%d/%m/%Y")
-        in_fecha_ini.enable()
-        in_fecha_fin.enable()
-
-        max_idx = max(len(fechas) - 1, 1)
-        slider_fechas.props(f":min='0' :max='{max_idx}' :step='1'")
-        slider_fechas.value = {"min": 0, "max": len(fechas) - 1}
-        if len(fechas) > 1:
-            slider_fechas.enable()
-        else:
-            slider_fechas.disable()
-    finally:
-        estado["sincronizando_fecha"] = False
-
-def al_mover_slider_fechas(e):
-    if estado["sincronizando_fecha"] or not estado["fechas_unicas"]:
-        return
-
+# --- 2. CONTROL DE FILTRO DE FECHAS ---
+def _aplicar_rango_fechas(idx_min: int, idx_max: int, actualizar_slider: bool = True, refrescar: bool = True):
     fechas = estado["fechas_unicas"]
-    val = e.value or {"min": 0, "max": len(fechas) - 1}
-    idx_min = max(0, min(int(val.get("min", 0)), len(fechas) - 1))
-    idx_max = max(idx_min, min(int(val.get("max", len(fechas) - 1)), len(fechas) - 1))
+    if not fechas:
+        return
 
     estado["sincronizando_fecha"] = True
     try:
@@ -140,11 +125,49 @@ def al_mover_slider_fechas(e):
         estado["fecha_fin"] = fechas[idx_max]
         in_fecha_ini.value = fechas[idx_min].strftime("%d/%m/%Y")
         in_fecha_fin.value = fechas[idx_max].strftime("%d/%m/%Y")
+        if actualizar_slider:
+            slider_fechas.value = {"min": idx_min, "max": idx_max}
     finally:
         estado["sincronizando_fecha"] = False
 
-    actualizar_vista()
-    actualizar_vista_vendedores()
+    _recalcular_df_fecha()
+    if refrescar:
+        actualizar_vista()
+        actualizar_vista_vendedores()
+
+def inicializar_controles_fecha():
+    df = estado["df_lineas"]
+    fechas = sorted(df["fecha"].dropna().unique().tolist()) if not df.empty else []
+    estado["fechas_unicas"] = fechas
+
+    if not fechas:
+        estado["fecha_ini"] = estado["fecha_fin"] = None
+        in_fecha_ini.value = in_fecha_fin.value = ""
+        in_fecha_ini.disable()
+        in_fecha_fin.disable()
+        slider_fechas.disable()
+        _recalcular_df_fecha()
+        return
+
+    in_fecha_ini.enable()
+    in_fecha_fin.enable()
+    max_idx = len(fechas) - 1
+    slider_fechas.props(f":min='0' :max='{max(max_idx, 1)}' :step='1'")
+    if max_idx > 0:
+        slider_fechas.enable()
+    else:
+        slider_fechas.disable()
+
+    _aplicar_rango_fechas(0, max_idx, actualizar_slider=True, refrescar=False)
+
+def al_mover_slider_fechas(e):
+    if estado["sincronizando_fecha"] or not estado["fechas_unicas"]:
+        return
+    fechas = estado["fechas_unicas"]
+    val = e.value or {"min": 0, "max": len(fechas) - 1}
+    idx_min = max(0, min(int(val.get("min", 0)), len(fechas) - 1))
+    idx_max = max(idx_min, min(int(val.get("max", len(fechas) - 1)), len(fechas) - 1))
+    _aplicar_rango_fechas(idx_min, idx_max, actualizar_slider=False)
 
 def al_escribir_fechas():
     if estado["sincronizando_fecha"] or not estado["fechas_unicas"]:
@@ -165,43 +188,17 @@ def al_escribir_fechas():
     if f_ini > f_fin:
         f_ini, f_fin = f_fin, f_ini
 
-    idx_min = bisect.bisect_left(fechas, f_ini)
-    idx_min = min(idx_min, len(fechas) - 1)
-    idx_max = bisect.bisect_right(fechas, f_fin) - 1
-    idx_max = max(idx_min, min(idx_max, len(fechas) - 1))
-
-    estado["sincronizando_fecha"] = True
-    try:
-        estado["fecha_ini"] = fechas[idx_min]
-        estado["fecha_fin"] = fechas[idx_max]
-        in_fecha_ini.value = fechas[idx_min].strftime("%d/%m/%Y")
-        in_fecha_fin.value = fechas[idx_max].strftime("%d/%m/%Y")
-        slider_fechas.value = {"min": idx_min, "max": idx_max}
-    finally:
-        estado["sincronizando_fecha"] = False
-
-    actualizar_vista()
-    actualizar_vista_vendedores()
+    idx_min = min(bisect.bisect_left(fechas, f_ini), len(fechas) - 1)
+    idx_max = max(idx_min, min(bisect.bisect_right(fechas, f_fin) - 1, len(fechas) - 1))
+    _aplicar_rango_fechas(idx_min, idx_max, actualizar_slider=True)
 
 def resetear_rango_fechas():
-    fechas = estado["fechas_unicas"]
-    if not fechas:
-        return
-    estado["sincronizando_fecha"] = True
-    try:
-        estado["fecha_ini"] = fechas[0]
-        estado["fecha_fin"] = fechas[-1]
-        in_fecha_ini.value = fechas[0].strftime("%d/%m/%Y")
-        in_fecha_fin.value = fechas[-1].strftime("%d/%m/%Y")
-        slider_fechas.value = {"min": 0, "max": len(fechas) - 1}
-    finally:
-        estado["sincronizando_fecha"] = False
-    actualizar_vista()
-    actualizar_vista_vendedores()
+    if estado["fechas_unicas"]:
+        _aplicar_rango_fechas(0, len(estado["fechas_unicas"]) - 1, actualizar_slider=True)
 
-# --- 3. LÓGICA DE ANÁLISIS BO (CARGA BAJO DEMANDA) ---
+# --- 3. LÓGICA DE ANÁLISIS BO ---
 def actualizar_vista():
-    df = obtener_df_por_fecha()
+    df = estado["df_fecha"]
     if df.empty:
         tabla.rows = []
         tabla.update()
@@ -232,18 +229,16 @@ def actualizar_vista():
     if df_f.empty:
         tabla.rows = []
     else:
-        grp = (
-            df_f.groupby(["DPT", "NOMBRE_DPT"], as_index=False, sort=True)
-            .agg(
-                num_fdps=("FDP", "nunique"),
-                operaciones=("ticket_unico", "nunique"),
-                unidades=("unidades", "sum"),
-                venta_bruta=("venta_bruta", "sum"),
-            )
+        grp = _preparar_tabla(
+            df_f,
+            ["DPT", "NOMBRE_DPT"],
+            {
+                "num_fdps": ("FDP", "nunique"),
+                "operaciones": ("ticket_unico", "nunique"),
+                "unidades": ("unidades", "sum"),
+                "venta_bruta": ("venta_bruta", "sum"),
+            },
         )
-        grp["operaciones_txt"] = grp["operaciones"].apply(formatear_entero)
-        grp["unidades_txt"] = grp["unidades"].apply(formatear_entero)
-        grp["venta_bruta_txt"] = grp["venta_bruta"].apply(formatear_euros)
         grp["fdps"] = [[] for _ in range(len(grp))]
         grp["_loaded"] = False
         tabla.rows = grp.to_dict("records")
@@ -256,8 +251,7 @@ def actualizar_vista():
     actualizar_color_kpi(kpi_venta, venta_total, "fx-pos")
     kpi_uds.text = formatear_entero(uds_total)
     actualizar_color_kpi(kpi_uds, uds_total, "fx-accent")
-    fdps_activas = df_f["FDP"].nunique() if not df_f.empty else 0
-    kpi_fdps.text = f"{fdps_activas} / {len(estado['sin_asignar'])}"
+    kpi_fdps.text = f"{df_f['FDP'].nunique() if not df_f.empty else 0} / {len(estado['sin_asignar'])}"
 
 def expandir_departamento(dpt_cod: int):
     df_f = estado["df_filtrado_bo"]
@@ -267,20 +261,18 @@ def expandir_departamento(dpt_cod: int):
     for row in tabla.rows:
         if row["DPT"] == dpt_cod:
             if not row.get("_loaded"):
-                sub = df_f[df_f["DPT"] == dpt_cod]
-                grp_fdp = (
-                    sub.groupby(["FDP", "NOMBRE_FDP"], as_index=False)
-                    .agg(
-                        num_articulos=("idArticulo", "nunique"),
-                        operaciones=("ticket_unico", "nunique"),
-                        unidades=("unidades", "sum"),
-                        venta_bruta=("venta_bruta", "sum"),
-                    )
-                    .sort_values(by="venta_bruta", ascending=False)
+                grp_fdp = _preparar_tabla(
+                    df_f[df_f["DPT"] == dpt_cod],
+                    ["FDP", "NOMBRE_FDP"],
+                    {
+                        "num_articulos": ("idArticulo", "nunique"),
+                        "operaciones": ("ticket_unico", "nunique"),
+                        "unidades": ("unidades", "sum"),
+                        "venta_bruta": ("venta_bruta", "sum"),
+                    },
+                    ordenar_por="venta_bruta",
+                    ascendente=False,
                 )
-                grp_fdp["operaciones_txt"] = grp_fdp["operaciones"].apply(formatear_entero)
-                grp_fdp["unidades_txt"] = grp_fdp["unidades"].apply(formatear_entero)
-                grp_fdp["venta_bruta_txt"] = grp_fdp["venta_bruta"].apply(formatear_euros)
                 grp_fdp["articulos"] = [[] for _ in range(len(grp_fdp))]
                 grp_fdp["_open"] = False
                 grp_fdp["_loaded"] = False
@@ -300,30 +292,41 @@ def expandir_fdp(dpt_cod: int, fdp_cod: int):
                 if fdp_row["FDP"] == fdp_cod:
                     fdp_row["_open"] = not fdp_row.get("_open", False)
                     if fdp_row["_open"] and not fdp_row.get("_loaded"):
-                        sub = df_f[(df_f["DPT"] == dpt_cod) & (df_f["FDP"] == fdp_cod)]
-                        grp_art = (
-                            sub.groupby(["idArticulo", "nombreArticulo"], as_index=False)
-                            .agg(
-                                operaciones=("ticket_unico", "nunique"),
-                                unidades=("unidades", "sum"),
-                                venta_bruta=("venta_bruta", "sum"),
-                            )
-                            .sort_values(by="venta_bruta", ascending=False)
+                        grp_art = _preparar_tabla(
+                            df_f[(df_f["DPT"] == dpt_cod) & (df_f["FDP"] == fdp_cod)],
+                            ["idArticulo", "nombreArticulo"],
+                            {
+                                "operaciones": ("ticket_unico", "nunique"),
+                                "unidades": ("unidades", "sum"),
+                                "venta_bruta": ("venta_bruta", "sum"),
+                            },
+                            ordenar_por="venta_bruta",
+                            ascendente=False,
                         )
-                        grp_art["operaciones_txt"] = grp_art["operaciones"].apply(formatear_entero)
-                        grp_art["unidades_txt"] = grp_art["unidades"].apply(formatear_entero)
-                        grp_art["venta_bruta_txt"] = grp_art["venta_bruta"].apply(formatear_euros)
                         fdp_row["articulos"] = grp_art.to_dict("records")
                         fdp_row["_loaded"] = True
                     tabla.update()
                     return
 
-# --- 4. LÓGICA DE ANÁLISIS POR VENDEDOR ---
+# --- 4. LÓGICA DE ANÁLISIS POR VENDEDOR Y DETALLE TICKET ---
+def alternar_tabla_vendedores():
+    estado["mostrar_tabla_vendedores"] = not estado["mostrar_tabla_vendedores"]
+    visible = estado["mostrar_tabla_vendedores"]
+    tabla_vendedores.visible = visible
+    btn_toggle_vendedores.text = (
+        "Ocultar venta acumulada por vendedor" if visible else "Mostrar venta acumulada por vendedor"
+    )
+    btn_toggle_vendedores.props(f"icon={'visibility_off' if visible else 'table_view'}")
+    if visible:
+        actualizar_vista_vendedores()
+
 def actualizar_vista_vendedores():
-    df_l = obtener_df_por_fecha()
+    df_l = estado["df_fecha"]
+    estado["tickets_vendedor_cache"].clear()
     if df_l.empty:
-        tabla_vendedores.rows = []
-        tabla_vendedores.update()
+        if tabla_vendedores.rows:
+            tabla_vendedores.rows = []
+            tabla_vendedores.update()
         kpi_vend_activos.text = "0"
         kpi_vend_tickets.text = "0"
         kpi_vend_venta.text = "0,00 €"
@@ -343,31 +346,9 @@ def actualizar_vista_vendedores():
         df_f = df_l[mask]
 
     estado["df_filtrado_vend"] = df_f
+    estado["indices_vendedores"] = df_f.groupby("idVendedor").indices if not df_f.empty else {}
 
-    if df_f.empty:
-        tabla_vendedores.rows = []
-    else:
-        grp = (
-            df_f.groupby(["idVendedor", "nombreVendedor"], as_index=False)
-            .agg(
-                num_tickets=("ticket_unico", "nunique"),
-                unidades=("unidades", "sum"),
-                venta_bruta=("venta_bruta", "sum"),
-            )
-            .sort_values(by="venta_bruta", ascending=False)
-        )
-        grp["ticket_medio"] = (grp["venta_bruta"] / grp["num_tickets"].replace(0, 1)).round(2)
-        grp["num_tickets_txt"] = grp["num_tickets"].apply(formatear_entero)
-        grp["unidades_txt"] = grp["unidades"].apply(formatear_entero)
-        grp["ticket_medio_txt"] = grp["ticket_medio"].apply(formatear_euros)
-        grp["venta_bruta_txt"] = grp["venta_bruta"].apply(formatear_euros)
-        grp["tickets"] = [[] for _ in range(len(grp))]
-        grp["_loaded"] = False
-        tabla_vendedores.rows = grp.to_dict("records")
-
-    tabla_vendedores.update()
-
-    total_tickets = df_f["ticket_unico"].nunique() if not df_f.empty else 0
+    total_tickets = int(df_f["ticket_unico"].nunique()) if not df_f.empty else 0
     total_venta = float(df_f["venta_bruta"].sum()) if not df_f.empty else 0.0
     ticket_medio_global = total_venta / total_tickets if total_tickets else 0.0
     kpi_vend_activos.text = formatear_entero(df_f["idVendedor"].nunique() if not df_f.empty else 0)
@@ -377,6 +358,31 @@ def actualizar_vista_vendedores():
     kpi_vend_medio.text = formatear_euros(ticket_medio_global)
     actualizar_color_kpi(kpi_vend_medio, ticket_medio_global, "fx-accent")
 
+    if not estado["mostrar_tabla_vendedores"]:
+        return
+
+    if df_f.empty:
+        tabla_vendedores.rows = []
+    else:
+        grp = df_f.groupby(["idVendedor", "nombreVendedor"], as_index=False, sort=False).agg(
+            num_tickets=("ticket_unico", "nunique"),
+            unidades=("unidades", "sum"),
+            venta_bruta=("venta_bruta", "sum"),
+        )
+        grp = grp.sort_values(by="venta_bruta", ascending=False)
+        grp["ticket_medio"] = (grp["venta_bruta"] / grp["num_tickets"].replace(0, 1)).round(2)
+        grp["num_tickets_txt"] = [formatear_entero(v) for v in grp["num_tickets"].tolist()]
+        grp["unidades_txt"] = [formatear_entero(v) for v in grp["unidades"].tolist()]
+        grp["ticket_medio_txt"] = [formatear_euros(v) for v in grp["ticket_medio"].tolist()]
+        grp["venta_bruta_txt"] = [formatear_euros(v) for v in grp["venta_bruta"].tolist()]
+        # Solo enviamos al cliente la porción visible de tickets (tickets_visibles), nunca miles de filas de golpe
+        grp["tickets_visibles"] = [[] for _ in range(len(grp))]
+        grp["total_tickets_vend"] = 0
+        grp["_loaded"] = False
+        tabla_vendedores.rows = grp.to_dict("records")
+
+    tabla_vendedores.update()
+
 def expandir_vendedor(id_vend: int):
     df_f = estado["df_filtrado_vend"]
     if df_f.empty:
@@ -385,23 +391,73 @@ def expandir_vendedor(id_vend: int):
     for row in tabla_vendedores.rows:
         if row["idVendedor"] == id_vend:
             if not row.get("_loaded"):
-                sub = df_f[df_f["idVendedor"] == id_vend]
-                grp_t = (
-                    sub.groupby("ticket_unico", as_index=False)
-                    .agg(
-                        num_articulos=("linea_id", "count"),
-                        unidades=("unidades", "sum"),
-                        venta_bruta=("venta_bruta", "sum"),
+                todos_tickets = estado["tickets_vendedor_cache"].get(id_vend)
+                if todos_tickets is None:
+                    idx_vend = estado["indices_vendedores"].get(id_vend)
+                    df_vend = df_f.iloc[idx_vend] if idx_vend is not None else df_f[df_f["idVendedor"] == id_vend]
+
+                    grp_t = _preparar_tabla(
+                        df_vend,
+                        ["ticket_unico"],
+                        {
+                            "num_articulos": ("linea_id", "count"),
+                            "unidades": ("unidades", "sum"),
+                            "venta_bruta": ("venta_bruta", "sum"),
+                        },
+                        ordenar_por="venta_bruta",
+                        ascendente=False,
                     )
-                    .sort_values(by="venta_bruta", ascending=False)
-                )
-                grp_t["fecha"] = grp_t["ticket_unico"].apply(extraer_fecha_ticket)
-                grp_t["unidades_txt"] = grp_t["unidades"].apply(formatear_entero)
-                grp_t["venta_bruta_txt"] = grp_t["venta_bruta"].apply(formatear_euros)
-                row["tickets"] = grp_t.to_dict("records")
+                    grp_t["fecha"] = [extraer_fecha_ticket(t) for t in grp_t["ticket_unico"].tolist()]
+                    todos_tickets = grp_t[
+                        ["ticket_unico", "fecha", "num_articulos", "unidades", "unidades_txt", "venta_bruta", "venta_bruta_txt"]
+                    ].to_dict("records")
+                    estado["tickets_vendedor_cache"][id_vend] = todos_tickets
+
+                row["total_tickets_vend"] = len(todos_tickets)
+                row["tickets_visibles"] = todos_tickets[:50]
                 row["_loaded"] = True
                 tabla_vendedores.update()
             break
+
+def cargar_mas_tickets_vendedor(id_vend: int):
+    todos_tickets = estado["tickets_vendedor_cache"].get(id_vend, [])
+    if not todos_tickets:
+        return
+    for row in tabla_vendedores.rows:
+        if row["idVendedor"] == id_vend:
+            nuevo_limite = len(row.get("tickets_visibles", [])) + 100
+            row["tickets_visibles"] = todos_tickets[:nuevo_limite]
+            tabla_vendedores.update()
+            break
+
+def _establecer_visibilidad_tab_ticket(visible: bool):
+    """Solo envía el cambio CSS al navegador si el estado de visibilidad realmente cambió."""
+    if estado["tab_ticket_visible"] == visible:
+        return
+    estado["tab_ticket_visible"] = visible
+    if visible:
+        tab_ticket.classes(remove="tab-ticket-oculta")
+    else:
+        tab_ticket.classes(add="tab-ticket-oculta")
+
+def limpiar_detalle_ticket():
+    """Vacía la pestaña Detalle Ticket para que no conserve datos tras cerrar el ticket."""
+    estado["ticket_activo"] = None
+    lbl_ticket_id.text = "Selecciona un ticket desde Análisis Vendedor"
+    lbl_ticket_fecha.text = "-"
+    lbl_ticket_vendedor.text = "-"
+    lbl_ticket_uds.text = "0"
+    actualizar_color_kpi(lbl_ticket_uds, 0, "fx-accent")
+    lbl_ticket_total.text = "0,00 €"
+    actualizar_color_kpi(lbl_ticket_total, 0.0, "fx-pos")
+    if tabla_ticket_detalle.rows:
+        tabla_ticket_detalle.rows = []
+        tabla_ticket_detalle.update()
+
+def volver_a_vendedores():
+    """Cierra y limpia el ticket activo antes de regresar a Análisis Vendedor."""
+    limpiar_detalle_ticket()
+    tabs.set_value(tab_vendedor)
 
 def abrir_detalle_ticket(ticket_id: str):
     df_l = estado["df_lineas"]
@@ -409,10 +465,13 @@ def abrir_detalle_ticket(ticket_id: str):
         return
 
     ticket_limpio = str(ticket_id).strip()
-    df_ticket = df_l[df_l["ticket_unico"] == ticket_limpio].copy()
-    if df_ticket.empty:
+    indices = estado["indices_tickets"].get(ticket_limpio)
+    if indices is None or len(indices) == 0:
         ui.notify(f"No se encontraron líneas para el ticket {ticket_limpio}", type="warning")
         return
+
+    df_ticket = df_l.loc[indices].copy()
+    estado["ticket_activo"] = ticket_limpio
 
     primera = df_ticket.iloc[0]
     total_ticket = float(df_ticket["venta_bruta"].sum())
@@ -425,23 +484,29 @@ def abrir_detalle_ticket(ticket_id: str):
     lbl_ticket_total.text = formatear_euros(total_ticket)
     actualizar_color_kpi(lbl_ticket_total, total_ticket, "fx-pos")
 
-    df_ticket["unidades_txt"] = df_ticket["unidades"].apply(formatear_entero)
-    df_ticket["venta_bruta_txt"] = df_ticket["venta_bruta"].apply(formatear_euros)
+    df_ticket["unidades_txt"] = [formatear_entero(v) for v in df_ticket["unidades"].tolist()]
+    df_ticket["venta_bruta_txt"] = [formatear_euros(v) for v in df_ticket["venta_bruta"].tolist()]
     df_ticket["fdp_completo"] = df_ticket["FDP"].astype(str) + " - " + df_ticket["NOMBRE_FDP"].astype(str)
 
-    tabla_ticket_detalle.rows = df_ticket.to_dict("records")
+    tabla_ticket_detalle.rows = df_ticket[
+        ["linea_id", "idArticulo", "nombreArticulo", "fdp_completo", "unidades", "unidades_txt", "venta_bruta", "venta_bruta_txt"]
+    ].to_dict("records")
     tabla_ticket_detalle.update()
 
+    _establecer_visibilidad_tab_ticket(True)
     tabs.set_value(tab_ticket)
 
-def actualizar_visibilidad_tab_ticket(e=None):
+def al_cambiar_pestana(e=None):
     actual = e.value if e is not None else tabs.value
-    # En NiceGUI e.value puede ser el objeto ui.tab o su nombre str ("Análisis Vendedor" / "Detalle Ticket")
-    visible = actual in (tab_vendedor, tab_ticket, "Análisis Vendedor", "Detalle Ticket")
-    if visible:
-        tab_ticket.classes(remove="tab-ticket-oculta")
-    else:
-        tab_ticket.classes(add="tab-ticket-oculta")
+    visible = (estado["ticket_activo"] is not None) or (
+        actual in (tab_vendedor, tab_ticket, "Análisis Vendedor", "Detalle Ticket")
+    )
+    _establecer_visibilidad_tab_ticket(visible)
+
+    if actual in (tab_catalogo, "Lista FDPs") and not estado["catalogo_cargado"]:
+        tabla_cat.rows = obtener_catalogo().to_dict("records")
+        tabla_cat.update()
+        estado["catalogo_cargado"] = True
 
 # --- 5. GESTIÓN DE CATÁLOGO Y CARGA DE ARCHIVO ---
 def al_escribir_dpt(e):
@@ -456,7 +521,9 @@ def al_escribir_dpt(e):
 def guardar_y_reclasificar(fdp: int, nom_fdp: str, dpt: int):
     nom_dpt = opciones_dpt[dpt].split(" - ", 1)[1]
     guardar_fdp_en_catalogo(fdp, nom_fdp, dpt, nom_dpt)
-    tabla_cat.rows = obtener_catalogo().to_dict("records")
+    if estado["catalogo_cargado"]:
+        tabla_cat.rows = obtener_catalogo().to_dict("records")
+        tabla_cat.update()
 
     df = estado["df_lineas"]
     if not df.empty:
@@ -470,6 +537,7 @@ def guardar_y_reclasificar(fdp: int, nom_fdp: str, dpt: int):
 
         df.loc[mask, ["DPT", "NOMBRE_DPT"]] = [dpt, nom_dpt]
         estado["sin_asignar"] = estado["sin_asignar"][estado["sin_asignar"]["FDP"] != fdp]
+        _recalcular_df_fecha()
         actualizar_opciones_dpt()
         actualizar_vista()
 
@@ -490,7 +558,7 @@ def refrescar_pendientes_ui():
         for _, row in df_999.iterrows():
             fdp_cod, fdp_nom = int(row["FDP"]), str(row["NOMBRE_FDP"])
             with ui.row().classes(
-                "w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm transition-all duration-200"
+                "w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm"
             ):
                 ui.badge(str(fdp_cod), color="amber").classes("text-black font-bold px-3 py-1 rounded-full")
                 ui.label(fdp_nom).classes("flex-1 font-medium fx-text")
@@ -511,10 +579,18 @@ def refrescar_pendientes_ui():
                 ).classes("text-white font-bold px-4 shadow-sm")
 
 async def cargar_bo(e: events.UploadEventArguments):
-    datos = await e.file.read()
-    df_lineas, df_999, rango_fechas = await run.io_bound(procesar_bo, datos, e.file.name)
+    try:
+        datos = await e.file.read()
+        df_lineas, df_999, rango_fechas = await run.io_bound(procesar_bo, datos, e.file.name)
+    except Exception as exc:
+        ui.notify(f"Error al procesar '{e.file.name}': {exc}", type="negative", timeout=6000)
+        return
 
+    limpiar_detalle_ticket()
+    _CACHE_FECHAS_TICKET.clear()
+    estado["tickets_vendedor_cache"].clear()
     estado["df_lineas"] = df_lineas
+    estado["indices_tickets"] = df_lineas.groupby("ticket_unico").indices
     estado["sin_asignar"] = df_999
 
     sel_dpt.value = "TODOS"
@@ -547,25 +623,32 @@ def alta_fdp():
         return
     guardar_y_reclasificar(int(in_fdp.value), in_nom_fdp.value or "SIN DESCRIPCIÓN", int(in_dpt.value))
 
+# --- 6. HELPERS DE UI Y ESTILOS ---
 def contenedor_tab(extra_classes: str = "") -> ui.column:
     return ui.column().classes(f"w-full max-w-7xl mx-auto px-6 pb-8 pt-4 gap-5 {extra_classes}".strip())
 
-# --- 6. INTERFAZ GRÁFICA (FLEXOKI RED + TEMA CLARO CORPORATIVO / OSCURO + DISEÑO SUAVE) ---
+def _tarjeta_kpi(
+    titulo: str,
+    valor_inicial: str,
+    clase_valor: str,
+    extra_card: str = "",
+    extra_val: str = "",
+    compacta: bool = False,
+) -> ui.label:
+    pad_card = "px-4 py-2 gap-0.5 rounded-xl" if compacta else "px-7 py-4 gap-1.5 rounded-2xl"
+    cls_titulo = "text-xs md:text-sm" if compacta else "text-lg"
+    cls_valor = "text-xl" if compacta else "text-3xl"
+    with ui.card().classes(
+        f"w-fit flex-auto fx-card {pad_card} flex flex-col items-center justify-center text-center {extra_card}".strip()
+    ):
+        ui.label(titulo).classes(f"{cls_titulo} font-bold fx-text text-center leading-tight whitespace-nowrap")
+        return ui.label(valor_inicial).classes(
+            f"text-center {cls_valor} font-bold {clase_valor} whitespace-nowrap leading-tight {extra_val}".strip()
+        )
+
 ui.add_head_html("""
 <style>
     :root {
-        --flexoki-red-50: #FFE1D5;
-        --flexoki-red-100: #FFCABB;
-        --flexoki-red-200: #F89A8A;
-        --flexoki-red-300: #E8705F;
-        --flexoki-red-400: #D14D41;
-        --flexoki-red-500: #C03E35;
-        --flexoki-red-600: #AF3029;
-        --flexoki-red-700: #942822;
-        --flexoki-red-800: #6C201C;
-        --flexoki-red-900: #3E1715;
-
-        /* Variables dinámicas Modo Claro (Blanco Corporativo + Acentos Flexoki) */
         --app-bg: #FFFFFF;
         --card-bg: #FFFCF0;
         --card-border: rgba(175, 48, 41, 0.22);
@@ -597,7 +680,6 @@ ui.add_head_html("""
     }
 
     body.body--dark {
-        /* Variables dinámicas Modo Oscuro (Flexoki Black) */
         --app-bg: #100F0F;
         --card-bg: #1C1B1A;
         --card-border: rgba(148, 40, 34, 0.45);
@@ -642,11 +724,8 @@ ui.add_head_html("""
         background: var(--app-bg) !important;
         color: var(--fx-text) !important;
     }
-    .nicegui-content {
-        padding: 0 !important;
-    }
+    .nicegui-content { padding: 0 !important; }
 
-    /* Clases semánticas adaptables a Claro / Oscuro */
     .fx-text { color: var(--fx-text) !important; }
     .fx-muted { color: var(--fx-muted) !important; }
     .fx-neg { color: var(--fx-neg) !important; }
@@ -660,15 +739,8 @@ ui.add_head_html("""
         border: 1px solid var(--card-border) !important;
         border-radius: 22px !important;
         box-shadow: var(--card-shadow) !important;
-        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
     }
-    .fx-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--card-shadow-hover) !important;
-    }
-    .fx-card-sky {
-        border-color: var(--card-border-sky) !important;
-    }
+    .fx-card-sky { border-color: var(--card-border-sky) !important; }
     .fx-surface-row {
         background-color: var(--card-bg) !important;
         border: 1px solid var(--card-border) !important;
@@ -677,9 +749,7 @@ ui.add_head_html("""
         background-color: var(--pill-muted-bg) !important;
         color: var(--fx-muted) !important;
     }
-    .fx-row-hover:hover {
-        background-color: var(--row-hover) !important;
-    }
+    .fx-row-hover:hover { background-color: var(--row-hover) !important; }
     .fx-subpanel {
         background-color: var(--sub-panel-bg) !important;
         border: 1px solid var(--card-border) !important;
@@ -688,20 +758,10 @@ ui.add_head_html("""
         background-color: var(--sub-panel-inner) !important;
         border: 1px solid var(--table-border) !important;
     }
-    .fx-badge-dpt {
-        background-color: var(--fx-badge-dpt-bg);
-        color: var(--fx-badge-dpt-fg);
-    }
-    .fx-badge-fdp {
-        background-color: var(--fx-badge-fdp-bg);
-        color: var(--fx-badge-fdp-fg);
-    }
-    .fx-badge-info {
-        background-color: var(--fx-badge-info-bg);
-        color: var(--fx-badge-info-fg);
-    }
+    .fx-badge-dpt { background-color: var(--fx-badge-dpt-bg); color: var(--fx-badge-dpt-fg); }
+    .fx-badge-fdp { background-color: var(--fx-badge-fdp-bg); color: var(--fx-badge-fdp-fg); }
+    .fx-badge-info { background-color: var(--fx-badge-info-bg); color: var(--fx-badge-info-fg); }
 
-    /* Tablas suaves */
     .q-table__container {
         border-radius: 22px !important;
         overflow: hidden !important;
@@ -709,20 +769,14 @@ ui.add_head_html("""
         border: 1px solid var(--table-border) !important;
         box-shadow: var(--card-shadow) !important;
     }
-    .q-table thead tr {
-        background-color: var(--table-head-bg) !important;
-    }
-    .q-table tbody td, .q-table thead th {
-        border-color: var(--table-border) !important;
-    }
+    .q-table thead tr { background-color: var(--table-head-bg) !important; }
+    .q-table tbody td, .q-table thead th { border-color: var(--table-border) !important; }
 
-    /* Inputs redondeados */
     .q-field--outlined .q-field__control {
         border-radius: 16px !important;
         background-color: var(--input-bg) !important;
     }
 
-    /* Uploader ajustado exactamente al recuadro rojo y lista limpia al cargar */
     .q-uploader {
         border-radius: 22px !important;
         background-color: transparent !important;
@@ -746,10 +800,7 @@ ui.add_head_html("""
         flex-direction: column !important;
         gap: 8px !important;
     }
-    .q-uploader__list:empty {
-        display: none !important;
-        padding: 0 !important;
-    }
+    .q-uploader__list:empty { display: none !important; padding: 0 !important; }
     .q-uploader__file {
         background-color: var(--pill-muted-bg) !important;
         color: var(--fx-text) !important;
@@ -761,26 +812,11 @@ ui.add_head_html("""
         box-shadow: none !important;
         margin: 0 !important;
     }
-    .q-uploader__file-header {
-        padding: 0 !important;
-    }
-    .q-uploader__title {
-        font-size: 0.9rem !important;
-        line-height: 1.25 !important;
-    }
-    .q-uploader__subtitle {
-        font-size: 0.75rem !important;
-        color: var(--fx-muted) !important;
-        margin-top: 2px !important;
-    }
+    .q-uploader__file-header { padding: 0 !important; }
+    .q-uploader__title { font-size: 0.9rem !important; line-height: 1.25 !important; }
+    .q-uploader__subtitle { font-size: 0.75rem !important; color: var(--fx-muted) !important; margin-top: 2px !important; }
 
-    /* Pestañas estilo cápsula suave + despliegue lateral de Detalle Ticket */
-    .pill-tabs {
-        overflow: visible !important;
-    }
-    .pill-tabs .q-tabs__content {
-        overflow: visible !important;
-    }
+    .pill-tabs, .pill-tabs .q-tabs__content { overflow: visible !important; }
     .pill-tabs .q-tab {
         border-radius: 9999px !important;
         min-height: 38px !important;
@@ -790,11 +826,11 @@ ui.add_head_html("""
         max-width: 240px !important;
         opacity: 1 !important;
         transition:
-            max-width 0.25s ease,
-            padding 0.25s ease,
-            margin 0.25s ease,
-            opacity 0.2s ease,
-            background-color 0.2s ease !important;
+            max-width 0.22s ease,
+            padding 0.22s ease,
+            margin 0.22s ease,
+            opacity 0.18s ease,
+            background-color 0.18s ease !important;
     }
     .pill-tabs .q-tab.tab-ticket-oculta {
         max-width: 0 !important;
@@ -806,12 +842,8 @@ ui.add_head_html("""
         opacity: 0 !important;
         pointer-events: none !important;
     }
-    .pill-tabs .q-tab:hover {
-        background-color: rgba(255, 225, 213, 0.06) !important;
-    }
-    .pill-tabs .q-tab--active {
-        background-color: rgba(255, 225, 213, 0.10) !important;
-    }
+    .pill-tabs .q-tab:hover { background-color: rgba(255, 225, 213, 0.06) !important; }
+    .pill-tabs .q-tab--active { background-color: rgba(255, 225, 213, 0.10) !important; }
     .pill-tabs .q-tab__indicator {
         width: 22px !important;
         height: 3px !important;
@@ -820,14 +852,13 @@ ui.add_head_html("""
         bottom: -6px !important;
         background-color: #FFE1D5 !important;
         opacity: 0 !important;
-        transition: opacity 0.2s ease !important;
+        transition: opacity 0.18s ease !important;
     }
-    .pill-tabs .q-tab--active .q-tab__indicator {
-        opacity: 0.95 !important;
-    }
+    .pill-tabs .q-tab--active .q-tab__indicator { opacity: 0.95 !important; }
 </style>
 """)
 
+# --- 7. ESTRUCTURA PRINCIPAL DE PÁGINA ---
 modo_oscuro = ui.dark_mode(value=True)
 ui.colors(primary="#AF3029", negative="#D14D41", positive="#24837B")
 
@@ -862,7 +893,7 @@ with ui.header().classes("bg-transparent px-6 pt-4 pb-2 shadow-none"):
             )
             btn_tema.tooltip("Cambiar a tema claro")
 
-with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
+with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes("w-full bg-transparent"):
     # PESTAÑA 1: INICIO
     with ui.tab_panel(tab_inicio).classes("p-0"):
         with contenedor_tab("items-center justify-center py-10"):
@@ -886,16 +917,14 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
     with ui.tab_panel(tab_analisis).classes("p-0"):
         with contenedor_tab():
             with ui.row().classes("w-full flex-wrap gap-4 items-stretch"):
-                # TARJETA INTERACTIVA DE PERIODO
                 with ui.card().classes(
                     "flex-1 min-w-[340px] fx-card fx-card-sky rounded-2xl px-5 py-3.5 gap-2 justify-between"
                 ):
                     with ui.row().classes("w-full items-center justify-between"):
                         ui.label("Periodo de ventas").classes("text-base font-bold fx-text text-left")
-                        ui.button(
-                            icon="restart_alt",
-                            on_click=resetear_rango_fechas,
-                        ).props("flat dense round size=sm color=teal").tooltip("Restaurar rango completo")
+                        ui.button(icon="restart_alt", on_click=resetear_rango_fechas).props(
+                            "flat dense round size=sm color=teal"
+                        ).tooltip("Restaurar rango completo")
 
                     with ui.row().classes("w-full items-center gap-2.5 no-wrap"):
                         in_fecha_ini = (
@@ -923,26 +952,9 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                     in_fecha_fin.disable()
                     slider_fechas.disable()
 
-                # KPI VENTA BRUTA
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Venta Bruta Total").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    kpi_venta = ui.label("0,00 €").classes("text-center text-3xl font-bold fx-pos whitespace-nowrap")
-
-                # KPI UNIDADES
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Unidades Vendidas").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    kpi_uds = ui.label("0").classes("text-center text-3xl font-bold fx-accent whitespace-nowrap")
-
-                # KPI FDPs
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("FDPs Activas / Sin DPT").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    kpi_fdps = ui.label("0 / 0").classes("text-center text-3xl font-bold fx-warn whitespace-nowrap")
+                kpi_venta = _tarjeta_kpi("Venta Bruta Total", "0,00 €", "fx-pos")
+                kpi_uds = _tarjeta_kpi("Unidades Vendidas", "0", "fx-accent")
+                kpi_fdps = _tarjeta_kpi("FDPs Activas / Sin DPT", "0 / 0", "fx-warn")
 
             with ui.row().classes("w-full gap-4 items-center"):
                 sel_dpt = (
@@ -982,7 +994,7 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 """
                 <q-tr
                     :props="props"
-                    class="cursor-pointer transition-colors fx-row-hover"
+                    class="cursor-pointer fx-row-hover"
                     @click="props.expand = !props.expand; if (props.expand) $parent.$emit('expand_dpt', props.row.DPT)"
                 >
                     <q-td auto-width class="text-center">
@@ -1037,7 +1049,7 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                                 <tbody>
                                     <template v-for="fdp in props.row.fdps" :key="fdp.FDP">
                                         <tr
-                                            class="border-b border-black/5 dark:border-white/5 cursor-pointer transition-colors fx-row-hover"
+                                            class="border-b border-black/5 dark:border-white/5 cursor-pointer fx-row-hover"
                                             @click="$parent.$emit('expand_fdp', [props.row.DPT, fdp.FDP])"
                                         >
                                             <td class="py-2 text-center">
@@ -1104,33 +1116,40 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
 
     # PESTAÑA 3: ANÁLISIS POR VENDEDOR
     with ui.tab_panel(tab_vendedor).classes("p-0"):
-        with contenedor_tab():
+        with contenedor_tab("gap-3"):
             with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-stretch"):
-                with ui.card().classes(
-                    "h-full fx-card rounded-2xl p-5 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Vendedores Activos").classes("w-full text-lg font-bold fx-text text-center leading-tight")
-                    kpi_vend_activos = ui.label("0").classes("w-full text-center text-3xl font-bold fx-info")
-                with ui.card().classes(
-                    "h-full fx-card rounded-2xl p-5 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Tickets Generados").classes("w-full text-lg font-bold fx-text text-center leading-tight")
-                    kpi_vend_tickets = ui.label("0").classes("w-full text-center text-3xl font-bold fx-warn")
-                with ui.card().classes(
-                    "h-full fx-card rounded-2xl p-5 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Venta Total Vendedores").classes("w-full text-lg font-bold fx-text text-center leading-tight")
-                    kpi_vend_venta = ui.label("0,00 €").classes("w-full text-center text-3xl font-bold fx-pos")
-                with ui.card().classes(
-                    "h-full fx-card rounded-2xl p-5 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Ticket Medio Global").classes("w-full text-lg font-bold fx-text text-center leading-tight")
-                    kpi_vend_medio = ui.label("0,00 €").classes("w-full text-center text-3xl font-bold fx-accent")
+                kpi_vend_activos = _tarjeta_kpi(
+                    "Vendedores Activos", "0", "fx-info", extra_card="h-full w-full", compacta=True
+                )
+                kpi_vend_tickets = _tarjeta_kpi(
+                    "Tickets Generados", "0", "fx-warn", extra_card="h-full w-full", compacta=True
+                )
+                kpi_vend_venta = _tarjeta_kpi(
+                    "Venta Total Vendedores", "0,00 €", "fx-pos", extra_card="h-full w-full", compacta=True
+                )
+                kpi_vend_medio = _tarjeta_kpi(
+                    "Ticket Medio Global", "0,00 €", "fx-accent", extra_card="h-full w-full", compacta=True
+                )
 
-            buscador_vendedor = ui.input(
-                placeholder="Buscar por código de vendedor, nombre o Nº global de ticket...",
-                on_change=lambda _: actualizar_vista_vendedores(),
-            ).props("outlined rounded clearable debounce=350").classes("w-full")
+            with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-center"):
+                buscador_vendedor = (
+                    ui.input(
+                        placeholder="Buscar por código de vendedor, nombre o Nº global de ticket...",
+                        on_change=lambda _: actualizar_vista_vendedores(),
+                    )
+                    .props("outlined rounded dense clearable debounce=350")
+                    .classes("w-full md:col-span-3")
+                )
+
+                btn_toggle_vendedores = (
+                    ui.button(
+                        "Mostrar venta acumulada por vendedor",
+                        icon="table_view",
+                        on_click=alternar_tabla_vendedores,
+                    )
+                    .props("rounded unelevated color=primary no-caps")
+                    .classes("w-full md:col-span-1 h-10 text-xs font-bold shadow-sm px-3")
+                )
 
             cols_vendedores = [
                 {"name": "expand", "label": "", "field": "expand", "align": "center", "style": "width: 48px"},
@@ -1148,8 +1167,10 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 row_key="idVendedor",
                 pagination=25,
             ).classes("w-full")
+            tabla_vendedores.visible = False
 
             tabla_vendedores.on("expand_vend", lambda e: expandir_vendedor(int(e.args)))
+            tabla_vendedores.on("cargar_mas_tickets", lambda e: cargar_mas_tickets_vendedor(int(e.args)))
             tabla_vendedores.on("ver_ticket", lambda e: abrir_detalle_ticket(e.args))
 
             tabla_vendedores.add_slot(
@@ -1157,7 +1178,7 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 """
                 <q-tr
                     :props="props"
-                    class="cursor-pointer transition-colors fx-row-hover"
+                    class="cursor-pointer fx-row-hover"
                     @click="props.expand = !props.expand; if (props.expand) $parent.$emit('expand_vend', props.row.idVendedor)"
                 >
                     <q-td auto-width class="text-center">
@@ -1193,49 +1214,65 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                     </q-td>
                 </q-tr>
 
-                <q-tr v-show="props.expand" :props="props" class="bg-transparent">
+                <q-tr v-if="props.expand" :props="props" class="bg-transparent">
                     <q-td colspan="100%" class="p-2">
                         <div class="mx-6 my-1 p-4 rounded-2xl fx-subpanel-inner max-h-96 overflow-y-auto">
                             <div v-if="!props.row._loaded" class="text-xs fx-muted py-2">Cargando tickets...</div>
-                            <table v-else class="w-full text-sm border-collapse">
-                                <thead>
-                                    <tr class="text-xs fx-muted border-b border-black/10 dark:border-white/10">
-                                        <th class="text-left py-2 px-2">Nº Global Ticket (clic para ver desglose)</th>
-                                        <th class="text-left py-2 px-2 w-32">Fecha</th>
-                                        <th class="text-right py-2 px-2 w-28">Artículos</th>
-                                        <th class="text-right py-2 px-2 w-28">Unidades</th>
-                                        <th class="text-right py-2 px-2 w-36">Total Ticket (€)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr
-                                        v-for="t in props.row.tickets"
-                                        :key="t.ticket_unico"
-                                        class="border-b border-black/5 dark:border-white/5 last:border-0 fx-row-hover"
-                                    >
-                                        <td class="py-2 px-2">
-                                            <a
-                                                href="javascript:void(0)"
-                                                @click.stop="$parent.$emit('ver_ticket', t.ticket_unico)"
-                                                class="inline-block px-2.5 py-0.5 rounded-full fx-badge-info font-mono text-xs transition-opacity hover:opacity-80"
-                                            >
-                                                {{ t.ticket_unico }}
-                                            </a>
-                                        </td>
-                                        <td class="py-2 px-2 fx-text">{{ t.fecha }}</td>
-                                        <td class="py-2 px-2 text-right fx-text">{{ t.num_articulos }}</td>
-                                        <td :class="['py-2 px-2 text-right', t.unidades < 0 ? 'fx-neg font-bold' : 'fx-text']">{{ t.unidades_txt }}</td>
-                                        <td :class="['py-2 px-2 text-right font-bold', t.venta_bruta < 0 ? 'fx-neg' : 'fx-pos']">{{ t.venta_bruta_txt }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <template v-else>
+                                <table class="w-full text-sm border-collapse">
+                                    <thead>
+                                        <tr class="text-xs fx-muted border-b border-black/10 dark:border-white/10">
+                                            <th class="text-left py-2 px-2">Nº Global Ticket (clic para ver desglose)</th>
+                                            <th class="text-left py-2 px-2 w-32">Fecha</th>
+                                            <th class="text-right py-2 px-2 w-28">Artículos</th>
+                                            <th class="text-right py-2 px-2 w-28">Unidades</th>
+                                            <th class="text-right py-2 px-2 w-36">Total Ticket (€)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="t in props.row.tickets_visibles"
+                                            :key="t.ticket_unico"
+                                            class="border-b border-black/5 dark:border-white/5 last:border-0 fx-row-hover"
+                                        >
+                                            <td class="py-2 px-2">
+                                                <a
+                                                    href="javascript:void(0)"
+                                                    @click.stop="$parent.$emit('ver_ticket', t.ticket_unico)"
+                                                    class="inline-block px-2.5 py-0.5 rounded-full fx-badge-info font-mono text-xs"
+                                                >
+                                                    {{ t.ticket_unico }}
+                                                </a>
+                                            </td>
+                                            <td class="py-2 px-2 fx-text">{{ t.fecha }}</td>
+                                            <td class="py-2 px-2 text-right fx-text">{{ t.num_articulos }}</td>
+                                            <td :class="['py-2 px-2 text-right', t.unidades < 0 ? 'fx-neg font-bold' : 'fx-text']">{{ t.unidades_txt }}</td>
+                                            <td :class="['py-2 px-2 text-right font-bold', t.venta_bruta < 0 ? 'fx-neg' : 'fx-pos']">{{ t.venta_bruta_txt }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <div v-if="props.row.total_tickets_vend > props.row.tickets_visibles.length" class="pt-3 flex items-center justify-between text-xs">
+                                    <span class="fx-muted">
+                                        Mostrando {{ props.row.tickets_visibles.length }} de {{ props.row.total_tickets_vend }} tickets (ordenados por importe)
+                                    </span>
+                                    <q-btn
+                                        size="sm"
+                                        unelevated
+                                        rounded
+                                        color="primary"
+                                        no-caps
+                                        label="Cargar 100 tickets más"
+                                        @click.stop="$parent.$emit('cargar_mas_tickets', props.row.idVendedor)"
+                                    />
+                                </div>
+                            </template>
                         </div>
                     </q-td>
                 </q-tr>
                 """,
             )
 
-    # PESTAÑA 4: DETALLE DE TICKET INDIVIDUAL (DESPLEGABLE JUNTO A ANÁLISIS VENDEDOR)
+    # PESTAÑA 4: DETALLE DE TICKET INDIVIDUAL
     with ui.tab_panel(tab_ticket).classes("p-0"):
         with contenedor_tab():
             with ui.row().classes("w-full items-center justify-between"):
@@ -1243,20 +1280,18 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                 ui.button(
                     "Volver a Vendedores",
                     icon="arrow_back",
-                    on_click=lambda: tabs.set_value(tab_vendedor),
+                    on_click=volver_a_vendedores,
                 ).props("rounded outline color=primary").classes("px-4")
 
             with ui.row().classes("w-full flex-wrap gap-4 items-stretch"):
-                # Nº Global (Único)
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card fx-card-sky rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Nº Global (Único)").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    lbl_ticket_id = ui.label("Selecciona un ticket desde Análisis Vendedor").classes(
-                        "text-center text-lg font-mono font-bold fx-info whitespace-nowrap"
-                    )
+                lbl_ticket_id = _tarjeta_kpi(
+                    "Nº Global (Único)",
+                    "Selecciona un ticket desde Análisis Vendedor",
+                    "fx-info",
+                    extra_card="fx-card-sky",
+                    extra_val="!text-lg font-mono",
+                )
 
-                # Fecha / Vendedor
                 with ui.card().classes(
                     "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1"
                 ):
@@ -1264,19 +1299,8 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
                     lbl_ticket_fecha = ui.label("-").classes("text-center text-2xl font-bold fx-warn whitespace-nowrap")
                     lbl_ticket_vendedor = ui.label("-").classes("text-center text-sm font-medium fx-info whitespace-nowrap")
 
-                # Unidades (Ctd)
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Unidades (Ctd)").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    lbl_ticket_uds = ui.label("0").classes("text-center text-3xl font-bold fx-accent whitespace-nowrap")
-
-                # Total Ticket (VK-Brutto)
-                with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1.5"
-                ):
-                    ui.label("Total Ticket (VK-Brutto)").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    lbl_ticket_total = ui.label("0,00 €").classes("text-center text-3xl font-bold fx-pos whitespace-nowrap")
+                lbl_ticket_uds = _tarjeta_kpi("Unidades (Ctd)", "0", "fx-accent")
+                lbl_ticket_total = _tarjeta_kpi("Total Ticket (VK-Brutto)", "0,00 €", "fx-pos")
 
             cols_ticket = [
                 {"name": "idArticulo", "label": "idArticulo", "field": "idArticulo", "sortable": True, "align": "left"},
@@ -1330,18 +1354,21 @@ with ui.tab_panels(tabs, value=tab_inicio).classes("w-full bg-transparent"):
             ]
             tabla_cat = ui.table(
                 columns=cols_cat,
-                rows=obtener_catalogo().to_dict("records"),
+                rows=[],
                 row_key="fdp",
                 pagination=20,
             ).classes("w-full")
 
-tabs.on_value_change(actualizar_visibilidad_tab_ticket)
+tabs.on_value_change(al_cambiar_pestana)
 
 @app.on_shutdown
 def al_cerrar_app():
-    estado["df_lineas"] = pd.DataFrame()
-    estado["df_filtrado_bo"] = pd.DataFrame()
-    estado["df_filtrado_vend"] = pd.DataFrame()
+    for clave in ("df_lineas", "df_fecha", "df_filtrado_bo", "df_filtrado_vend"):
+        estado[clave] = pd.DataFrame()
+    estado["indices_tickets"].clear()
+    estado["indices_vendedores"].clear()
+    estado["tickets_vendedor_cache"].clear()
+    _CACHE_FECHAS_TICKET.clear()
 
 if __name__ in {"__main__", "__mp_main__"}:
     try:
