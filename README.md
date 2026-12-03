@@ -44,7 +44,31 @@ Aplicación de escritorio en Python y NiceGUI para procesar exportaciones de Bus
 
 
 
+## Como trabajar en una rama experimental:
+   Se crea la rama:
+   
+   _git checkout -b feature/nombre_rama_
+   
+   Si sale bien, fusionamos con main:
+   
+   _git checkout main_
+   _git branch -D feature/nombre_rama_
 
+   Para volver atras 
+
+   _git reset --hard_
+   git clean -fd_
+   _git checkout main_
+
+   Borramos la rama
+
+   git branch -D nombre_rama
+
+   Si hubiese subido los cambios 
+
+   _git push origin --delete nombre_rama_
+
+   __Si hubiesen cambios en maestro_ventas.db, hacer copia del archivo (si esta ignorada en .gitignore)__
 
    
 ##Para desbloquear de golpe en un PC nuevo
