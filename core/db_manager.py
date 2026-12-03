@@ -5,17 +5,14 @@ from pathlib import Path
 import pandas as pd
 
 if getattr(sys, "frozen", False):
-    # Carpeta persistente junto a AnalizadorBO.exe
     DATA_DIR = Path(sys.executable).resolve().parent / "data"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     DB_PATH = DATA_DIR / "maestro_ventas.db"
 
-    # Si es la primera ejecución en este PC, copia la BD plantilla incluida en el paquete
     bundled_db = Path(sys._MEIPASS) / "data" / "maestro_ventas.db"
     if not DB_PATH.exists() and bundled_db.exists():
         shutil.copy2(bundled_db, DB_PATH)
 else:
-    # Modo desarrollo
     DATA_DIR = Path(__file__).resolve().parent.parent / "data"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     DB_PATH = DATA_DIR / "maestro_ventas.db"
@@ -28,8 +25,19 @@ def _conectar() -> sqlite3.Connection:
 
 
 def inicializar_bd():
-    """Asegura que las tablas articulo y vendedor existan con su estructura correcta."""
+    """Asegura las tablas base y las de Attach por departamento sin alterar tablas existentes."""
     with _conectar() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS catalogo_fdp (
+                fdp INTEGER PRIMARY KEY,
+                nombre_fdp TEXT,
+                dpt INTEGER,
+                nombre_dpt TEXT
+            )
+            """
+        )
+
         row = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='articulo'"
         ).fetchone()
@@ -56,10 +64,193 @@ def inicializar_bd():
             """
             CREATE TABLE IF NOT EXISTS vendedor (
                 idVendedor INTEGER PRIMARY KEY,
-                nombreVendedor TEXT
+                nombreVendedor TEXT NOT NULL
             )
             """
         )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS config_attach_familias (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kpi TEXT NOT NULL,
+                tipo TEXT NOT NULL,
+                product_group_id INTEGER NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS vendedor_departamento (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                idSAP INTEGER NOT NULL,
+                nombreVendedor TEXT NOT NULL,
+                departamento TEXT NOT NULL,
+                activo INTEGER NOT NULL DEFAULT 1
+            )
+            """
+        )
+
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM config_attach_familias")
+        if cur.fetchone()[0] == 0:
+            reglas_iniciales = [
+                ("SMARTPHONE_PRO", "HARDWARE", 3900),
+                ("SMARTPHONE_PRO", "HARDWARE", 3901),
+                ("SMARTPHONE_PRO", "HARDWARE", 3902),
+                ("SMARTPHONE_PRO", "SERVICIO", 7113),
+                ("TABLET_PRO", "HARDWARE", 360),
+                ("TABLET_PRO", "HARDWARE", 361),
+                ("TABLET_PRO", "HARDWARE", 368),
+                ("TABLET_PRO", "HARDWARE", 372),
+                ("TABLET_PRO", "HARDWARE", 961),
+                ("TABLET_PRO", "SERVICIO", 7114),
+                ("SMARTWATCH_PRO", "HARDWARE", 177),
+                ("SMARTWATCH_PRO", "HARDWARE", 545),
+                ("SMARTWATCH_PRO", "SERVICIO", 7116),
+                ("ARRANQUES", "HARDWARE", 320),
+                ("ARRANQUES", "HARDWARE", 327),
+                ("ARRANQUES", "HARDWARE", 330),
+                ("ARRANQUES", "HARDWARE", 342),
+                ("ARRANQUES", "HARDWARE", 380),
+                ("ARRANQUES", "SERVICIO", 7102),
+                ("MCAFEE", "SERVICIO", 1358),
+                ("MCAFEE_INFO", "SERVICIO", 1358),
+                ("MCAFEE_INFO", "SERVICIO", 1364),
+            ]
+            cur.executemany(
+                "INSERT INTO config_attach_familias (kpi, tipo, product_group_id) VALUES (?, ?, ?)",
+                reglas_iniciales,
+            )
+
+        cur.execute("SELECT COUNT(*) FROM vendedor_departamento")
+        if cur.fetchone()[0] == 0:
+            vendedores_iniciales = [
+                # TELEFONIA
+                (47502, "Laia Pérez Codinach", "TELEFONIA", 1),
+                (48037, "Henry Viloria", "TELEFONIA", 1),
+                (54599, "Eric Price Reventós", "TELEFONIA", 1),
+                (56938, "Eric Zamora Bonet", "TELEFONIA", 1),
+                (59586, "Agustin Salinas", "TELEFONIA", 1),
+                (59583, "Alejandro Miguel Hurtado", "TELEFONIA", 1),
+                (42153, "Joan Garcia Guixé", "TELEFONIA", 1),
+                (53767, "Óscar Villares Prieto", "TELEFONIA", 1),
+                # OPERADORES
+                (54576, "Yensy Sorto Leiva", "OPERADORES", 1),
+                (60946, "Felix Valverde Rodriguez", "OPERADORES", 1),
+                (60966, "Mehdi Riffi", "OPERADORES", 1),
+                (62114, "Dylan Garzon Quintero", "OPERADORES", 1),
+                (987987, "ONLINE", "OPERADORES", 0),
+                (988988, "B2B", "OPERADORES", 0),
+                # INFORMATICA
+                (60225, "Eduin Calvetti", "INFORMATICA", 1),
+                (56937, "Gala Blas De-sa", "INFORMATICA", 1),
+                (65031, "Nerea González López", "INFORMATICA", 1),
+                (64980, "Eric Soria Ponseti", "INFORMATICA", 1),
+                (60770, "Marta Gonzalez", "INFORMATICA", 1),
+                (64982, "Neus Oliver Artigues", "INFORMATICA", 1),
+                (63717, "Lis Urdaneta Leon", "INFORMATICA", 1),
+                (44152, "Gerard Rourera Adell", "INFORMATICA", 1),
+                (62315, "Marcus Tomas Sansano", "INFORMATICA", 1),
+                (42153, "Joan Garcia Guixé", "INFORMATICA", 1),
+                (64562, "Julián Ortiz", "INFORMATICA", 1),
+                (53767, "Óscar Villares Prieto", "INFORMATICA", 1),
+                # INNOVATION
+                (50931, "Johanna Pérez Martínez", "INNOVATION", 1),
+                (60634, "Miguel Giménez", "INNOVATION", 1),
+                (62310, "Yun Cabello Momblan", "INNOVATION", 1),
+                (61827, "Marian Manzano Moreno", "INNOVATION", 1),
+                (57883, "Victor Frudenthal", "INNOVATION", 1),
+                (62514, "Carla Meilan", "INNOVATION", 1),
+                (62118, "Sergi Terrones Fernandez", "INNOVATION", 1),
+                (64974, "Arianne Giraldo Ureña", "INNOVATION", 1),
+                (64993, "Karol Dayana Escobar Correa", "INNOVATION", 1),
+                (60674, "Brian Alarcon", "INNOVATION", 1),
+                # OTROS
+                (0, "Ticket 0", "OTROS", 0),
+                (6087, "David Cortijo", "OTROS", 0),
+                (9966, "Ebay", "OTROS", 0),
+                (10896, "Raúl Cuenca Alonso", "OTROS", 0),
+                (32065, "Iris Barrué López", "OTROS", 0),
+                (34361, "Yolanda Cabaleiros Jiménez", "OTROS", 0),
+                (34365, "Susana Forján González", "OTROS", 0),
+                (34378, "Jesús Puchol Cañadas", "OTROS", 0),
+                (34389, "Hari Alejandro Álvarez Uricochea", "OTROS", 0),
+                (34410, "Elisabet Viu Chacón", "OTROS", 0),
+                (34944, "Maria Dolores Rosales Arjona", "OTROS", 0),
+                (35272, "Joaquin Cuixart Navarro", "OTROS", 0),
+                (35347, "González Zubia, Hedy", "OTROS", 0),
+                (35638, "Margarita Lassa Castro", "OTROS", 0),
+                (38171, "García Aspas, Albert", "OTROS", 0),
+                (38315, "Antonio Campás López", "OTROS", 0),
+                (39106, "Erick Barcellos de Castro Losso", "OTROS", 0),
+                (39857, "Juan Carlos Moslares Fusté", "OTROS", 0),
+                (41209, "Irene Masriera Lemos", "OTROS", 0),
+                (45261, "Manel Guerra Contreras", "OTROS", 0),
+                (49046, "Gonzalo Martínez Casado", "OTROS", 0),
+                (49395, "Marcel Jordán Prieto", "OTROS", 0),
+                (50151, "Gemma Hernández Grau", "OTROS", 0),
+                (53551, "Steven Dionisio Álvarez Ayala", "OTROS", 0),
+                (53553, "Edma Gisele Ramírez", "OTROS", 0),
+                (53555, "Cristian Virué Gutiérrez", "OTROS", 0),
+                (54807, "Sara García Arranz", "OTROS", 0),
+                (55408, "Paula Barrué López", "OTROS", 0),
+                (55514, "Helena Martín", "OTROS", 0),
+                (55813, "Isabella Rodríguez Jiménez", "OTROS", 0),
+                (56107, "Maciá Mora, Gustavo Efrain", "OTROS", 0),
+                (56973, "Victor Millán Salvador", "OTROS", 0),
+                (57340, "Marta Alfaraz Ubach", "OTROS", 0),
+                (57372, "Serrano León, Agustí", "OTROS", 0),
+                (57612, "Trilla Fernández, Max", "OTROS", 0),
+                (58116, "Moran Moran, Cristhian Jovanny", "OTROS", 0),
+                (58373, "Valdelvira Tolmo, Francisco Javier", "OTROS", 0),
+                (58959, "Isaac Gimeno", "OTROS", 0),
+                (58971, "Navarro Garcia, Lara", "OTROS", 0),
+                (59064, "Miguel Escriva, Lian", "OTROS", 0),
+                (59065, "Darder Ramirez, Marc", "OTROS", 0),
+                (59580, "Alvaro Debeaupte Espejo", "OTROS", 0),
+                (59869, "Altes Martinez, Joan", "OTROS", 0),
+                (60042, "Quesada Umemoto, Anton", "OTROS", 0),
+                (60271, "Andrea Sandoval", "OTROS", 0),
+                (60272, "Alex Herrera Lopez", "OTROS", 0),
+                (60410, "Marcela Sierra Matamoros", "OTROS", 0),
+                (60939, "Maria Aliart Izquierdo", "OTROS", 0),
+                (61599, "Ornela Barzola", "OTROS", 0),
+                (61814, "Daniel Lopesino", "OTROS", 0),
+                (61991, "Carlos Silva", "OTROS", 0),
+                (62077, "Oriol Balague", "OTROS", 0),
+                (64176, "Lucia Pinell", "OTROS", 0),
+                (64852, "Luis Garcia", "OTROS", 0),
+                (64962, "Stephania Redrovan Villamar", "OTROS", 0),
+                (64963, "Carolina Canton", "OTROS", 0),
+                (64977, "Ander Gerboles Barbosa", "OTROS", 0),
+                (64978, "Estela Bermudez i Fernandez", "OTROS", 0),
+                (64985, "Ava Portoles Loran", "OTROS", 0),
+                (64986, "Javier Dario Reyes Cevallos", "OTROS", 0),
+                (65167, "Andrea Lozano Barragán", "OTROS", 0),
+                (65603, "Chahinaz Roummani", "OTROS", 0),
+                (65611, "Anselmo Nicolas Natale Paredes", "OTROS", 0),
+                (65623, "Yeimy Nicole Holguin Perez", "OTROS", 0),
+                (65744, "Fremelys Carolina Romero Ascanio", "OTROS", 0),
+                (65838, "Alina Mikhailava", "OTROS", 0),
+                (987989, "Mirakl", "OTROS", 0),
+            ]
+            cur.executemany(
+                "INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo) VALUES (?, ?, ?, ?)",
+                vendedores_iniciales,
+            )
+
+            # Sincroniza nombres reales en la tabla vendedor para que Análisis BO/Tickets los muestre también
+            cur.executemany(
+                """
+                INSERT INTO vendedor (idVendedor, nombreVendedor)
+                VALUES (?, ?)
+                ON CONFLICT(idVendedor) DO UPDATE SET
+                    nombreVendedor = excluded.nombreVendedor
+                """,
+                [(sap, nom) for sap, nom, _, _ in vendedores_iniciales],
+            )
 
 
 def obtener_catalogo() -> pd.DataFrame:
@@ -100,6 +291,8 @@ def guardar_fdp_en_catalogo(fdp: int, nombre_fdp: str, dpt: int, nombre_dpt: str
 
 
 def guardar_vendedor(id_vendedor: int, nombre_vendedor: str):
+    sap = int(id_vendedor)
+    nom = nombre_vendedor.strip()
     with _conectar() as conn:
         conn.execute(
             """
@@ -108,18 +301,36 @@ def guardar_vendedor(id_vendedor: int, nombre_vendedor: str):
             ON CONFLICT(idVendedor) DO UPDATE SET
                 nombreVendedor = excluded.nombreVendedor
             """,
-            (int(id_vendedor), nombre_vendedor.strip()),
+            (sap, nom),
+        )
+        conn.execute(
+            "UPDATE vendedor_departamento SET nombreVendedor = ? WHERE idSAP = ?",
+            (nom, sap),
         )
 
 
 def registrar_vendedores_nuevos(ids_vendedor: list[int]):
-    """Auto-registra en SQLite los códigos de vendedor nuevos sin sobrescribir los nombres ya editados."""
-    registros = [(int(cod), f"Vendedor {int(cod)}") for cod in ids_vendedor if pd.notna(cod)]
-    if registros:
-        with _conectar() as conn:
+    """Registra códigos SAP nuevos tanto en 'vendedor' como en 'vendedor_departamento' (OTROS)."""
+    ids_limpios = {int(cod) for cod in ids_vendedor if pd.notna(cod)}
+    if not ids_limpios:
+        return
+    with _conectar() as conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO vendedor (idVendedor, nombreVendedor) VALUES (?, ?)",
+            [(sap, f"Vendedor {sap}") for sap in ids_limpios],
+        )
+        existentes_dpt = {
+            r[0] for r in conn.execute("SELECT DISTINCT idSAP FROM vendedor_departamento").fetchall()
+        }
+        nuevos_dpt = [
+            (sap, f"Vendedor {sap}", "OTROS", 0)
+            for sap in ids_limpios
+            if sap not in existentes_dpt
+        ]
+        if nuevos_dpt:
             conn.executemany(
-                "INSERT OR IGNORE INTO vendedor (idVendedor, nombreVendedor) VALUES (?, ?)",
-                registros,
+                "INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo) VALUES (?, ?, ?, ?)",
+                nuevos_dpt,
             )
 
 
@@ -147,3 +358,37 @@ def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
                 """,
                 filtrados,
             )
+
+
+def obtener_vendedores_departamentos() -> pd.DataFrame:
+    """Devuelve el maestro de vendedores por departamento desde vendedor_departamento."""
+    with _conectar() as conn:
+        return pd.read_sql(
+            """
+            SELECT id, idSAP, nombreVendedor, departamento, activo
+            FROM vendedor_departamento
+            ORDER BY
+                CASE departamento
+                    WHEN 'TELEFONIA' THEN 1
+                    WHEN 'OPERADORES' THEN 2
+                    WHEN 'INFORMATICA' THEN 3
+                    WHEN 'INNOVATION' THEN 4
+                    ELSE 5
+                END,
+                nombreVendedor ASC
+            """,
+            conn,
+        )
+
+
+def obtener_reglas_attach() -> dict[tuple[str, str], set[int]]:
+    """Devuelve {(kpi, tipo): {product_group_id, ...}} desde SQLite."""
+    with _conectar() as conn:
+        df = pd.read_sql(
+            "SELECT kpi, tipo, product_group_id FROM config_attach_familias",
+            conn,
+        )
+    reglas: dict[tuple[str, str], set[int]] = {}
+    for (kpi, tipo), grp in df.groupby(["kpi", "tipo"]):
+        reglas[(str(kpi), str(tipo))] = set(grp["product_group_id"].astype(int).tolist())
+    return reglas
