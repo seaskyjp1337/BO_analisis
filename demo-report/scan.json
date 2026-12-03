@@ -1,0 +1,2202 @@
+{
+  "project_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main",
+  "total_files": 5,
+  "deficit_files": 0,
+  "clean_files": 5,
+  "avg_deficit_score": 0.0,
+  "weighted_deficit_score": 0.0,
+  "avg_ldr": 1.0,
+  "avg_inflation": 0.0,
+  "avg_ddc": 1.0,
+  "overall_status": "clean",
+  "structural_coherence": 0.6993,
+  "coherence_level": "vr_structural",
+  "suppressed_issue_count": 0,
+  "suppression_ledger": [],
+  "priority_hotspots": [],
+  "churn_analysis_available": true,
+  "coverage_analysis_available": false,
+  "finding_summary": {
+    "total": 0,
+    "affected_files": 0,
+    "severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "has_critical": false,
+    "score_semantics": "independent_of_weighted_deficit_status"
+  },
+  "scan_coverage": {
+    "analyzed": {
+      "total": 5,
+      "python": 5,
+      "javascript": 0,
+      "go": 0,
+      "rust": 0
+    },
+    "excluded": {
+      "total": 5137,
+      "files": [
+        {
+          "path": ".venv/Lib/site-packages/bottle.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/markdown2.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/typing_extensions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/_yaml/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/base.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/os.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/ospath.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/tempfile/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/tempfile/temptypes.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/threadpool/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/threadpool/binary.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/threadpool/text.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiofiles/threadpool/utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohappyeyeballs/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohappyeyeballs/_staggered.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohappyeyeballs/impl.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohappyeyeballs/types.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohappyeyeballs/utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_cookie_helpers.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/abc.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/base_protocol.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_middleware_digest_auth.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_middlewares.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_proto.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_reqrep.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/client_ws.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/compression_utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/connector.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/cookiejar.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/formdata.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/hdrs.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/helpers.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/http.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/http_exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/http_parser.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/http_websocket.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/http_writer.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/log.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/multipart.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/payload.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/payload_streamer.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/pytest_plugin.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/resolver.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/streams.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/tcp_helpers.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/test_utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/tracing.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/typedefs.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_app.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_fileresponse.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_log.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_middlewares.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_protocol.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_request.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_response.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_routedef.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_runner.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_server.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_urldispatcher.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/web_ws.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/worker.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/helpers.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/models.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/reader.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/reader_py.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiohttp/_websocket/writer.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/aiosignal/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/annotated_doc/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/annotated_doc/main.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/annotated_types/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/annotated_types/test_cases.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_lazyimport.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/from_thread.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/functools.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/itertools.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/lowlevel.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/pytest_plugin.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/to_interpreter.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/to_process.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/to_thread.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_backends/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_backends/_asyncio.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_backends/_trio.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_asyncio_selector_thread.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_concurrency_utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_contextmanagers.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_eventloop.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_fileio.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_futures.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_resources.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_signals.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_sockets.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_streams.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_subprocesses.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_synchronization.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_tasks.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_tempfile.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_testing.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/_core/_typedattr.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_eventloop.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_resources.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_sockets.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_streams.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_subprocesses.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_tasks.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/abc/_testing.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/buffered.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/file.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/memory.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/stapled.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/text.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/anyio/streams/tls.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_cmp.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_compat.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_config.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_funcs.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_make.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_next_gen.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/_version_info.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/converters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/filters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/setters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attr/validators.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/converters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/filters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/setters.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/attrs/validators.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_abc.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_base.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_bidict.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_dup.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_exc.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_frozen.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_iter.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_orderedbase.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_orderedbidict.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/bidict/_typing.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/_cffi_gen_src.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/_imp_emulation.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/_shimmed_dist_utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/api.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/backend_ctypes.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/cffi_opcode.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/commontypes.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/cparser.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/error.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/ffiplatform.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/gen_src.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/lock.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/model.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/pkgconfig.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/recompiler.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/setuptools_ext.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/vengine_cpy.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/vengine_gen.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/cffi/verifier.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/_compat.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/_termui_impl.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/_textwrap.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/_utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/_winconsole.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/core.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/decorators.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/exceptions.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/formatting.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/globals.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/parser.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/shell_completion.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/termui.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/testing.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/types.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/click/utils.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/hostfxr.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/mono.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/netfx.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/types.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/ffi/__init__.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/ffi/hostfxr.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        },
+        {
+          "path": ".venv/Lib/site-packages/clr_loader/ffi/mono.py",
+          "language": "python",
+          "reason": "directory:.venv"
+        }
+      ],
+      "omitted_file_details": 4937,
+      "by_reason": {
+        "directory:.venv": 4506,
+        "directory:dist": 631
+      },
+      "by_source": {
+        "default": 5137,
+        "custom": 0
+      },
+      "custom_rules": {},
+      "tests": 0
+    },
+    "unsupported": {
+      "total": 0,
+      "files": [],
+      "omitted_file_details": 0,
+      "by_extension": {}
+    },
+    "failed": {
+      "total": 0,
+      "files": [],
+      "omitted_file_details": 0,
+      "by_language": {},
+      "by_error_type": {}
+    },
+    "complete": true,
+    "unmeasured": {
+      "total": 0,
+      "files": [],
+      "by_pattern": {}
+    },
+    "analysis_modes": {},
+    "measurement_state": "COMPLETE",
+    "score_valid": true,
+    "reason": null
+  },
+  "ml_scoring": {
+    "status": "disabled",
+    "reason": "No ML model artifact was configured for this run.",
+    "model_path": null
+  },
+  "parse_error_files": 0,
+  "next_steps": [
+    "All metrics are healthy - no action needed. Add `slop-detector --project . --ci-mode hard` to CI to keep it that way."
+  ],
+  "metric_guide": [
+    {
+      "label": "Average Deficit Score",
+      "value": "0.0/100",
+      "direction": "Lower",
+      "health": "good",
+      "means": "Mean file risk; 0 is clean, 100 is severe."
+    },
+    {
+      "label": "Weighted Deficit Score",
+      "value": "0.0/100",
+      "direction": "Lower",
+      "health": "good",
+      "means": "Same risk score, weighted by each file's lines of code."
+    },
+    {
+      "label": "Logic Density Ratio (LDR)",
+      "value": "100.00%",
+      "direction": "Higher",
+      "health": "good",
+      "means": "Share of code lines that contain real implementation."
+    },
+    {
+      "label": "Inflation-to-Code Ratio (ICR)",
+      "value": "0.00x",
+      "direction": "Lower",
+      "health": "good",
+      "means": "Unjustified jargon compared with average cyclomatic complexity."
+    },
+    {
+      "label": "Dependency Usage Ratio (DDC)",
+      "value": "100.00%",
+      "direction": "Higher",
+      "health": "good",
+      "means": "Imported libraries that are referenced by runtime code."
+    }
+  ],
+  "file_results": [
+    {
+      "file_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main\\app.py",
+      "ldr": {
+        "total_lines": 1531,
+        "logic_lines": 1531,
+        "empty_lines": 0,
+        "ldr_score": 1.0,
+        "grade": "S++",
+        "is_abc_interface": false,
+        "is_type_stub": false,
+        "is_packaging_init": false
+      },
+      "inflation": {
+        "jargon_count": 0,
+        "avg_complexity": 4.545454545454546,
+        "inflation_score": 0.0,
+        "status": "PASS",
+        "jargon_found": [],
+        "jargon_details": [],
+        "justified_jargon": [],
+        "is_config_file": false
+      },
+      "ddc": {
+        "imported": [
+          "bisect",
+          "core",
+          "datetime",
+          "logging",
+          "nicegui",
+          "pandas",
+          "pathlib",
+          "re",
+          "sys"
+        ],
+        "actually_used": [
+          "bisect",
+          "core",
+          "datetime",
+          "logging",
+          "nicegui",
+          "pandas",
+          "pathlib",
+          "re",
+          "sys"
+        ],
+        "unused": [],
+        "fake_imports": [],
+        "type_checking_imports": [],
+        "usage_ratio": 1.0,
+        "grade": "EXCELLENT"
+      },
+      "deficit_score": 0.0,
+      "status": "clean",
+      "warnings": [],
+      "pattern_issues": [],
+      "docstring_inflation": {
+        "total_docstrings": 0,
+        "inflated_count": 0,
+        "avg_inflation_ratio": 0.0,
+        "max_inflation_ratio": 0.0,
+        "total_docstring_lines": 0,
+        "total_implementation_lines": 0,
+        "overall_ratio": 0.0,
+        "status": "PASS",
+        "details": []
+      },
+      "hallucination_deps": {
+        "total_hallucinated": 0,
+        "category_usage": [
+          {
+            "category": "ml",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "data",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "logging",
+            "imported": [
+              "logging"
+            ],
+            "used": [
+              "logging"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          }
+        ],
+        "hallucinated_deps": [],
+        "worst_category": "none",
+        "status": "PASS",
+        "evidence_state": "measured"
+      },
+      "context_jargon": {
+        "total_jargon": 0,
+        "justified_jargon": 0,
+        "unjustified_jargon": 0,
+        "evidence_details": [],
+        "worst_offenders": [],
+        "justification_ratio": 1.0,
+        "status": "PASS"
+      },
+      "ml_scoring": {
+        "status": "disabled",
+        "reason": "No ML model artifact was configured for this run.",
+        "model_path": null
+      },
+      "dcf": {
+        "Module": 0.00011295606009262397,
+        "Import": 0.0005647803004631198,
+        "ImportFrom": 0.0005647803004631198,
+        "Assign": 0.03546820286908393,
+        "Expr": 0.01852479385519033,
+        "AnnAssign": 0.00022591212018524794,
+        "FunctionDef": 0.005195978764260703,
+        "AsyncFunctionDef": 0.00011295606009262397,
+        "With": 0.005195978764260703,
+        "If": 0.007342143906020558,
+        "alias": 0.0021461651417598554,
+        "Name": 0.17847057494634588,
+        "Call": 0.07793968146391055,
+        "IfExp": 0.003840506043149215,
+        "BinOp": 0.004518242403704959,
+        "Subscript": 0.028126058963063368,
+        "Dict": 0.007003275725742686,
+        "arguments": 0.006664407545464815,
+        "Return": 0.004744154523890207,
+        "For": 0.0018072969614819836,
+        "Attribute": 0.07150118603863097,
+        "Try": 0.0007906924206483678,
+        "Constant": 0.1610753416920818,
+        "withitem": 0.005195978764260703,
+        "Compare": 0.006438495425279567,
+        "Store": 0.04405286343612335,
+        "Div": 0.0011295606009262397,
+        "keyword": 0.01626567265333785,
+        "Tuple": 0.005083022704168078,
+        "Load": 0.2440980458601604,
+        "List": 0.004970066644075455,
+        "arg": 0.007793968146391054,
+        "BoolOp": 0.0023720772619451034,
+        "UnaryOp": 0.003388681802778719,
+        "JoinedStr": 0.004405286343612335,
+        "ListComp": 0.0013554727211114877,
+        "ExceptHandler": 0.00033886818027787193,
+        "In": 0.0006777363605557439,
+        "Set": 0.00011295606009262397,
+        "Add": 0.0018072969614819836,
+        "IsNot": 0.0004518242403704959,
+        "Or": 0.0020332090816672314,
+        "Not": 0.003162769682593471,
+        "NotIn": 0.0004518242403704959,
+        "Sub": 0.0010166045408336157,
+        "Gt": 0.0009036484807409918,
+        "FormattedValue": 0.00768101208629843,
+        "Break": 0.00033886818027787193,
+        "GeneratorExp": 0.0005647803004631198,
+        "Is": 0.0012425166610188637,
+        "Eq": 0.0023720772619451034,
+        "comprehension": 0.0021461651417598554,
+        "And": 0.00033886818027787193,
+        "Slice": 0.00033886818027787193,
+        "Await": 0.00022591212018524794,
+        "Continue": 0.00033886818027787193,
+        "BitOr": 0.0009036484807409918,
+        "DictComp": 0.00022591212018524794,
+        "BitAnd": 0.00011295606009262397,
+        "Mult": 0.0006777363605557439,
+        "NotEq": 0.00022591212018524794,
+        "Lambda": 0.0013554727211114877,
+        "AugAssign": 0.0011295606009262397,
+        "Lt": 0.00011295606009262397,
+        "USub": 0.00022591212018524794
+      },
+      "deficit_breakdown": {
+        "ldr_penalty": 0.0,
+        "inflation_penalty": 0.0,
+        "ddc_penalty": 0.0,
+        "purity_penalty": 0.0,
+        "pattern_hits": 0.0,
+        "total": 0.0
+      },
+      "unverified_imports": [
+        {
+          "line": 5,
+          "requested_module": "datetime",
+          "requested_name": "datetime",
+          "evidence_state": "unknown",
+          "reason": "star_reexport",
+          "score_effect": "none",
+          "verification_basis": "source_static_analysis"
+        }
+      ],
+      "file_role": "source",
+      "skipped_metrics": [],
+      "flags": [],
+      "pattern_errors": [],
+      "semantic_findings": [],
+      "semantic_coverage": {
+        "state": "MEASURED",
+        "functions": 37,
+        "effect_states": {
+          "EFFECT_OBSERVED": 27,
+          "EFFECT_UNKNOWN": 10,
+          "NO_EFFECT_IN_CLOSED_GRAPH": 0
+        },
+        "unknown_reasons": {
+          "context_manager": 2,
+          "open_call": 10
+        },
+        "open_call_details": {
+          "ambiguous": 0,
+          "dynamic": 8,
+          "external": 8,
+          "module_defined_unresolved": 1,
+          "unclassified": 2
+        }
+      },
+      "claim_findings": [],
+      "claim_coverage": {
+        "functions": 47,
+        "eligible_functions": 2,
+        "functions_with_claims": 0,
+        "extracted_claims": 0,
+        "claims_by_kind": {},
+        "not_analyzed_by_reason": {
+          "no_docstring": 45
+        },
+        "excluded_matches_by_reason": {},
+        "out_of_scope": {},
+        "supported": 0,
+        "delegated_in_module": 0,
+        "provided_elsewhere": 0,
+        "undecided": 0,
+        "contradicted": 0,
+        "unmeasured": 0,
+        "not_evaluated": {},
+        "undecided_by_reason": {},
+        "by_kind": {},
+        "state": "MEASURED",
+        "candidates": 0,
+        "merged": 0
+      },
+      "source_sha256": "d9023e2410d74d30e4a77ac8b61484bd095edabbed46f0ca3a64b93ae5d44043",
+      "content_origin": "file_bytes"
+    },
+    {
+      "file_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main\\core\\bo_processor.py",
+      "ldr": {
+        "total_lines": 99,
+        "logic_lines": 99,
+        "empty_lines": 0,
+        "ldr_score": 1.0,
+        "grade": "S++",
+        "is_abc_interface": false,
+        "is_type_stub": false,
+        "is_packaging_init": false
+      },
+      "inflation": {
+        "jargon_count": 0,
+        "avg_complexity": 2.3333333333333335,
+        "inflation_score": 0.0,
+        "status": "PASS",
+        "jargon_found": [],
+        "jargon_details": [],
+        "justified_jargon": [],
+        "is_config_file": false
+      },
+      "ddc": {
+        "imported": [
+          "core",
+          "io",
+          "pandas"
+        ],
+        "actually_used": [
+          "core",
+          "io",
+          "pandas"
+        ],
+        "unused": [],
+        "fake_imports": [],
+        "type_checking_imports": [],
+        "usage_ratio": 1.0,
+        "grade": "EXCELLENT"
+      },
+      "deficit_score": 0.0,
+      "status": "clean",
+      "warnings": [],
+      "pattern_issues": [],
+      "docstring_inflation": {
+        "total_docstrings": 0,
+        "inflated_count": 0,
+        "avg_inflation_ratio": 0.0,
+        "max_inflation_ratio": 0.0,
+        "total_docstring_lines": 0,
+        "total_implementation_lines": 0,
+        "overall_ratio": 0.0,
+        "status": "PASS",
+        "details": []
+      },
+      "hallucination_deps": {
+        "total_hallucinated": 0,
+        "category_usage": [
+          {
+            "category": "ml",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "data",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          }
+        ],
+        "hallucinated_deps": [],
+        "worst_category": "none",
+        "status": "PASS",
+        "evidence_state": "measured"
+      },
+      "context_jargon": {
+        "total_jargon": 0,
+        "justified_jargon": 0,
+        "unjustified_jargon": 0,
+        "evidence_details": [],
+        "worst_offenders": [],
+        "justification_ratio": 1.0,
+        "status": "PASS"
+      },
+      "ml_scoring": {
+        "status": "disabled",
+        "reason": "No ML model artifact was configured for this run.",
+        "model_path": null
+      },
+      "dcf": {
+        "Module": 0.001336898395721925,
+        "Import": 0.00267379679144385,
+        "ImportFrom": 0.001336898395721925,
+        "FunctionDef": 0.004010695187165776,
+        "alias": 0.008021390374331552,
+        "arguments": 0.004010695187165776,
+        "Return": 0.0053475935828877,
+        "Attribute": 0.08957219251336898,
+        "Assign": 0.04144385026737968,
+        "If": 0.004010695187165776,
+        "Name": 0.1590909090909091,
+        "Expr": 0.00267379679144385,
+        "Subscript": 0.05748663101604278,
+        "arg": 0.0053475935828877,
+        "Call": 0.07754010695187166,
+        "Load": 0.27540106951871657,
+        "IfExp": 0.001336898395721925,
+        "Tuple": 0.00267379679144385,
+        "Constant": 0.14572192513368984,
+        "keyword": 0.03208556149732621,
+        "Store": 0.04144385026737968,
+        "Compare": 0.0066844919786096255,
+        "JoinedStr": 0.001336898395721925,
+        "BinOp": 0.0053475935828877,
+        "Eq": 0.00267379679144385,
+        "FormattedValue": 0.00267379679144385,
+        "BitAnd": 0.004010695187165776,
+        "List": 0.008021390374331552,
+        "Add": 0.001336898395721925,
+        "NotEq": 0.004010695187165776,
+        "Dict": 0.001336898395721925
+      },
+      "deficit_breakdown": {
+        "ldr_penalty": 0.0,
+        "inflation_penalty": 0.0,
+        "ddc_penalty": 0.0,
+        "purity_penalty": 0.0,
+        "pattern_hits": 0.0,
+        "total": 0.0
+      },
+      "unverified_imports": [],
+      "file_role": "source",
+      "skipped_metrics": [],
+      "flags": [],
+      "pattern_errors": [],
+      "semantic_findings": [],
+      "semantic_coverage": {
+        "state": "MEASURED",
+        "functions": 3,
+        "effect_states": {
+          "EFFECT_OBSERVED": 1,
+          "EFFECT_UNKNOWN": 2,
+          "NO_EFFECT_IN_CLOSED_GRAPH": 0
+        },
+        "unknown_reasons": {
+          "open_call": 2
+        },
+        "open_call_details": {
+          "ambiguous": 0,
+          "dynamic": 2,
+          "external": 0,
+          "module_defined_unresolved": 0,
+          "unclassified": 0
+        }
+      },
+      "claim_findings": [],
+      "claim_coverage": {
+        "functions": 3,
+        "eligible_functions": 0,
+        "functions_with_claims": 0,
+        "extracted_claims": 0,
+        "claims_by_kind": {},
+        "not_analyzed_by_reason": {
+          "no_docstring": 3
+        },
+        "excluded_matches_by_reason": {},
+        "out_of_scope": {},
+        "supported": 0,
+        "delegated_in_module": 0,
+        "provided_elsewhere": 0,
+        "undecided": 0,
+        "contradicted": 0,
+        "unmeasured": 0,
+        "not_evaluated": {},
+        "undecided_by_reason": {},
+        "by_kind": {},
+        "state": "MEASURED",
+        "candidates": 0,
+        "merged": 0
+      },
+      "source_sha256": "f63481532028d5616a86ca2da90ebfade1c30e49919c86d5532f71e923bafb12",
+      "content_origin": "file_bytes"
+    },
+    {
+      "file_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main\\core\\catalogo.py",
+      "ldr": {
+        "total_lines": 23,
+        "logic_lines": 23,
+        "empty_lines": 0,
+        "ldr_score": 1.0,
+        "grade": "S++",
+        "is_abc_interface": false,
+        "is_type_stub": false,
+        "is_packaging_init": false
+      },
+      "inflation": {
+        "jargon_count": 0,
+        "avg_complexity": 1.0,
+        "inflation_score": 0.0,
+        "status": "PASS",
+        "jargon_found": [],
+        "jargon_details": [],
+        "justified_jargon": [],
+        "is_config_file": false
+      },
+      "ddc": {
+        "imported": [
+          "pandas",
+          "sqlite3"
+        ],
+        "actually_used": [
+          "pandas",
+          "sqlite3"
+        ],
+        "unused": [],
+        "fake_imports": [],
+        "type_checking_imports": [],
+        "usage_ratio": 1.0,
+        "grade": "EXCELLENT"
+      },
+      "deficit_score": 0.0,
+      "status": "clean",
+      "warnings": [],
+      "pattern_issues": [],
+      "docstring_inflation": {
+        "total_docstrings": 0,
+        "inflated_count": 0,
+        "avg_inflation_ratio": 0.0,
+        "max_inflation_ratio": 0.0,
+        "total_docstring_lines": 0,
+        "total_implementation_lines": 0,
+        "overall_ratio": 0.0,
+        "status": "PASS",
+        "details": []
+      },
+      "hallucination_deps": {
+        "total_hallucinated": 0,
+        "category_usage": [
+          {
+            "category": "ml",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "database",
+            "imported": [
+              "sqlite3"
+            ],
+            "used": [
+              "sqlite3"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "data",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          }
+        ],
+        "hallucinated_deps": [],
+        "worst_category": "none",
+        "status": "PASS",
+        "evidence_state": "measured"
+      },
+      "context_jargon": {
+        "total_jargon": 0,
+        "justified_jargon": 0,
+        "unjustified_jargon": 0,
+        "evidence_details": [],
+        "worst_offenders": [],
+        "justification_ratio": 1.0,
+        "status": "PASS"
+      },
+      "ml_scoring": {
+        "status": "disabled",
+        "reason": "No ML model artifact was configured for this run.",
+        "model_path": null
+      },
+      "dcf": {
+        "Module": 0.008333333333333333,
+        "Import": 0.016666666666666666,
+        "Assign": 0.016666666666666666,
+        "FunctionDef": 0.025,
+        "alias": 0.016666666666666666,
+        "Name": 0.23333333333333334,
+        "Constant": 0.041666666666666664,
+        "arguments": 0.025,
+        "With": 0.025,
+        "Attribute": 0.08333333333333333,
+        "Subscript": 0.008333333333333333,
+        "Store": 0.041666666666666664,
+        "withitem": 0.025,
+        "Return": 0.016666666666666666,
+        "Load": 0.2916666666666667,
+        "arg": 0.03333333333333333,
+        "Expr": 0.008333333333333333,
+        "Call": 0.075,
+        "Tuple": 0.008333333333333333
+      },
+      "deficit_breakdown": {
+        "ldr_penalty": 0.0,
+        "inflation_penalty": 0.0,
+        "ddc_penalty": 0.0,
+        "purity_penalty": 0.0,
+        "pattern_hits": 0.0,
+        "total": 0.0
+      },
+      "unverified_imports": [],
+      "file_role": "source",
+      "skipped_metrics": [],
+      "flags": [],
+      "pattern_errors": [],
+      "semantic_findings": [],
+      "semantic_coverage": {
+        "state": "MEASURED",
+        "functions": 3,
+        "effect_states": {
+          "EFFECT_OBSERVED": 0,
+          "EFFECT_UNKNOWN": 3,
+          "NO_EFFECT_IN_CLOSED_GRAPH": 0
+        },
+        "unknown_reasons": {
+          "context_manager": 3,
+          "open_call": 3
+        },
+        "open_call_details": {
+          "ambiguous": 0,
+          "dynamic": 2,
+          "external": 3,
+          "module_defined_unresolved": 0,
+          "unclassified": 0
+        }
+      },
+      "claim_findings": [],
+      "claim_coverage": {
+        "functions": 3,
+        "eligible_functions": 0,
+        "functions_with_claims": 0,
+        "extracted_claims": 0,
+        "claims_by_kind": {},
+        "not_analyzed_by_reason": {
+          "no_docstring": 3
+        },
+        "excluded_matches_by_reason": {},
+        "out_of_scope": {},
+        "supported": 0,
+        "delegated_in_module": 0,
+        "provided_elsewhere": 0,
+        "undecided": 0,
+        "contradicted": 0,
+        "unmeasured": 0,
+        "not_evaluated": {},
+        "undecided_by_reason": {},
+        "by_kind": {},
+        "state": "MEASURED",
+        "candidates": 0,
+        "merged": 0
+      },
+      "source_sha256": "4601a5f910ff24bb369e0f363deff40411fabd9c4aea11ef54bbfcc7c682ad25",
+      "content_origin": "file_bytes"
+    },
+    {
+      "file_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main\\core\\db_manager.py",
+      "ldr": {
+        "total_lines": 350,
+        "logic_lines": 350,
+        "empty_lines": 0,
+        "ldr_score": 1.0,
+        "grade": "S++",
+        "is_abc_interface": false,
+        "is_type_stub": false,
+        "is_packaging_init": false
+      },
+      "inflation": {
+        "jargon_count": 0,
+        "avg_complexity": 3.0,
+        "inflation_score": 0.0,
+        "status": "PASS",
+        "jargon_found": [],
+        "jargon_details": [],
+        "justified_jargon": [],
+        "is_config_file": false
+      },
+      "ddc": {
+        "imported": [
+          "pandas",
+          "pathlib",
+          "shutil",
+          "sqlite3",
+          "sys"
+        ],
+        "actually_used": [
+          "pandas",
+          "pathlib",
+          "shutil",
+          "sqlite3",
+          "sys"
+        ],
+        "unused": [],
+        "fake_imports": [],
+        "type_checking_imports": [],
+        "usage_ratio": 1.0,
+        "grade": "EXCELLENT"
+      },
+      "deficit_score": 0.0,
+      "status": "clean",
+      "warnings": [],
+      "pattern_issues": [],
+      "docstring_inflation": {
+        "total_docstrings": 0,
+        "inflated_count": 0,
+        "avg_inflation_ratio": 0.0,
+        "max_inflation_ratio": 0.0,
+        "total_docstring_lines": 0,
+        "total_implementation_lines": 0,
+        "overall_ratio": 0.0,
+        "status": "PASS",
+        "details": []
+      },
+      "hallucination_deps": {
+        "total_hallucinated": 0,
+        "category_usage": [
+          {
+            "category": "ml",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "database",
+            "imported": [
+              "sqlite3"
+            ],
+            "used": [
+              "sqlite3"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "data",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          }
+        ],
+        "hallucinated_deps": [],
+        "worst_category": "none",
+        "status": "PASS",
+        "evidence_state": "measured"
+      },
+      "context_jargon": {
+        "total_jargon": 0,
+        "justified_jargon": 0,
+        "unjustified_jargon": 0,
+        "evidence_details": [],
+        "worst_offenders": [],
+        "justification_ratio": 1.0,
+        "status": "PASS"
+      },
+      "ml_scoring": {
+        "status": "disabled",
+        "reason": "No ML model artifact was configured for this run.",
+        "model_path": null
+      },
+      "dcf": {
+        "Module": 0.0005998800239952009,
+        "Import": 0.0023995200959808036,
+        "ImportFrom": 0.0005998800239952009,
+        "If": 0.00599880023995201,
+        "FunctionDef": 0.0065986802639472104,
+        "alias": 0.002999400119976005,
+        "Call": 0.04619076184763048,
+        "Assign": 0.01259748050389922,
+        "Expr": 0.015596880623875225,
+        "arguments": 0.0065986802639472104,
+        "Return": 0.004799040191961607,
+        "Attribute": 0.03719256148770246,
+        "With": 0.00599880023995201,
+        "Subscript": 0.010797840431913617,
+        "AnnAssign": 0.0005998800239952009,
+        "For": 0.0005998800239952009,
+        "Name": 0.12297540491901619,
+        "Constant": 0.3245350929814037,
+        "BinOp": 0.003599280143971206,
+        "BoolOp": 0.0023995200959808036,
+        "Load": 0.22735452909418116,
+        "withitem": 0.00599880023995201,
+        "arg": 0.004799040191961607,
+        "SetComp": 0.001799640071985603,
+        "UnaryOp": 0.001799640071985603,
+        "Dict": 0.0005998800239952009,
+        "Tuple": 0.08518296340731854,
+        "Store": 0.03059388122375525,
+        "Div": 0.003599280143971206,
+        "keyword": 0.0023995200959808036,
+        "And": 0.001799640071985603,
+        "Compare": 0.003599280143971206,
+        "comprehension": 0.004199160167966407,
+        "Not": 0.001799640071985603,
+        "ListComp": 0.0023995200959808036,
+        "List": 0.001799640071985603,
+        "Eq": 0.001799640071985603,
+        "In": 0.0011997600479904018,
+        "JoinedStr": 0.0011997600479904018,
+        "Or": 0.0005998800239952009,
+        "FormattedValue": 0.0011997600479904018,
+        "NotIn": 0.0005998800239952009
+      },
+      "deficit_breakdown": {
+        "ldr_penalty": 0.0,
+        "inflation_penalty": 0.0,
+        "ddc_penalty": 0.0,
+        "purity_penalty": 0.0,
+        "pattern_hits": 0.0,
+        "total": 0.0
+      },
+      "unverified_imports": [],
+      "file_role": "source",
+      "skipped_metrics": [],
+      "flags": [],
+      "pattern_errors": [],
+      "semantic_findings": [],
+      "semantic_coverage": {
+        "state": "MEASURED",
+        "functions": 11,
+        "effect_states": {
+          "EFFECT_OBSERVED": 1,
+          "EFFECT_UNKNOWN": 10,
+          "NO_EFFECT_IN_CLOSED_GRAPH": 0
+        },
+        "unknown_reasons": {
+          "context_manager": 9,
+          "open_call": 10
+        },
+        "open_call_details": {
+          "ambiguous": 0,
+          "dynamic": 7,
+          "external": 6,
+          "module_defined_unresolved": 0,
+          "unclassified": 0
+        }
+      },
+      "claim_findings": [],
+      "claim_coverage": {
+        "functions": 11,
+        "eligible_functions": 5,
+        "functions_with_claims": 0,
+        "extracted_claims": 0,
+        "claims_by_kind": {},
+        "not_analyzed_by_reason": {
+          "no_docstring": 6
+        },
+        "excluded_matches_by_reason": {},
+        "out_of_scope": {},
+        "supported": 0,
+        "delegated_in_module": 0,
+        "provided_elsewhere": 0,
+        "undecided": 0,
+        "contradicted": 0,
+        "unmeasured": 0,
+        "not_evaluated": {},
+        "undecided_by_reason": {},
+        "by_kind": {},
+        "state": "MEASURED",
+        "candidates": 0,
+        "merged": 0
+      },
+      "source_sha256": "ab2117570027b514237e4e12deb0396f78217fd08dcd962ea448582f0a372a04",
+      "content_origin": "file_bytes"
+    },
+    {
+      "file_path": "C:\\Users\\Seasky\\BO_analisis-main\\BO_analisis-main\\init_db.py",
+      "ldr": {
+        "total_lines": 30,
+        "logic_lines": 30,
+        "empty_lines": 0,
+        "ldr_score": 1.0,
+        "grade": "S++",
+        "is_abc_interface": false,
+        "is_type_stub": false,
+        "is_packaging_init": false
+      },
+      "inflation": {
+        "jargon_count": 0,
+        "avg_complexity": 9.0,
+        "inflation_score": 0.0,
+        "status": "PASS",
+        "jargon_found": [],
+        "jargon_details": [],
+        "justified_jargon": [],
+        "is_config_file": false
+      },
+      "ddc": {
+        "imported": [
+          "os",
+          "pandas",
+          "sqlite3"
+        ],
+        "actually_used": [
+          "os",
+          "pandas",
+          "sqlite3"
+        ],
+        "unused": [],
+        "fake_imports": [],
+        "type_checking_imports": [],
+        "usage_ratio": 1.0,
+        "grade": "EXCELLENT"
+      },
+      "deficit_score": 0.0,
+      "status": "clean",
+      "warnings": [],
+      "pattern_issues": [],
+      "docstring_inflation": {
+        "total_docstrings": 0,
+        "inflated_count": 0,
+        "avg_inflation_ratio": 0.0,
+        "max_inflation_ratio": 0.0,
+        "total_docstring_lines": 0,
+        "total_implementation_lines": 0,
+        "overall_ratio": 0.0,
+        "status": "PASS",
+        "details": []
+      },
+      "hallucination_deps": {
+        "total_hallucinated": 0,
+        "category_usage": [
+          {
+            "category": "ml",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "database",
+            "imported": [
+              "sqlite3"
+            ],
+            "used": [
+              "sqlite3"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          },
+          {
+            "category": "data",
+            "imported": [
+              "pandas"
+            ],
+            "used": [
+              "pandas"
+            ],
+            "unused": [],
+            "usage_ratio": 1.0
+          }
+        ],
+        "hallucinated_deps": [],
+        "worst_category": "none",
+        "status": "PASS",
+        "evidence_state": "measured"
+      },
+      "context_jargon": {
+        "total_jargon": 0,
+        "justified_jargon": 0,
+        "unjustified_jargon": 0,
+        "evidence_details": [],
+        "worst_offenders": [],
+        "justification_ratio": 1.0,
+        "status": "PASS"
+      },
+      "ml_scoring": {
+        "status": "disabled",
+        "reason": "No ML model artifact was configured for this run.",
+        "model_path": null
+      },
+      "dcf": {
+        "Module": 0.0033333333333333335,
+        "Import": 0.01,
+        "Expr": 0.02,
+        "Assign": 0.03,
+        "FunctionDef": 0.0033333333333333335,
+        "If": 0.01,
+        "alias": 0.01,
+        "Call": 0.07666666666666666,
+        "Name": 0.2,
+        "Constant": 0.11333333333333333,
+        "arguments": 0.0033333333333333335,
+        "For": 0.006666666666666667,
+        "With": 0.0033333333333333335,
+        "Compare": 0.013333333333333334,
+        "Attribute": 0.06666666666666667,
+        "keyword": 0.023333333333333334,
+        "Store": 0.04,
+        "List": 0.01,
+        "withitem": 0.0033333333333333335,
+        "Eq": 0.0033333333333333335,
+        "Load": 0.27,
+        "Subscript": 0.02,
+        "JoinedStr": 0.0033333333333333335,
+        "Tuple": 0.013333333333333334,
+        "BinOp": 0.006666666666666667,
+        "Lt": 0.0033333333333333335,
+        "FormattedValue": 0.006666666666666667,
+        "Add": 0.006666666666666667,
+        "BoolOp": 0.0033333333333333335,
+        "And": 0.0033333333333333335,
+        "NotEq": 0.006666666666666667,
+        "Dict": 0.0033333333333333335,
+        "IfExp": 0.0033333333333333335
+      },
+      "deficit_breakdown": {
+        "ldr_penalty": 0.0,
+        "inflation_penalty": 0.0,
+        "ddc_penalty": 0.0,
+        "purity_penalty": 0.0,
+        "pattern_hits": 0.0,
+        "total": 0.0
+      },
+      "unverified_imports": [],
+      "file_role": "source",
+      "skipped_metrics": [],
+      "flags": [],
+      "pattern_errors": [],
+      "semantic_findings": [],
+      "semantic_coverage": {
+        "state": "MEASURED",
+        "functions": 1,
+        "effect_states": {
+          "EFFECT_OBSERVED": 0,
+          "EFFECT_UNKNOWN": 1,
+          "NO_EFFECT_IN_CLOSED_GRAPH": 0
+        },
+        "unknown_reasons": {
+          "context_manager": 1,
+          "open_call": 1
+        },
+        "open_call_details": {
+          "ambiguous": 0,
+          "dynamic": 1,
+          "external": 1,
+          "module_defined_unresolved": 0,
+          "unclassified": 0
+        }
+      },
+      "claim_findings": [],
+      "claim_coverage": {
+        "functions": 1,
+        "eligible_functions": 0,
+        "functions_with_claims": 0,
+        "extracted_claims": 0,
+        "claims_by_kind": {},
+        "not_analyzed_by_reason": {
+          "no_docstring": 1
+        },
+        "excluded_matches_by_reason": {},
+        "out_of_scope": {},
+        "supported": 0,
+        "delegated_in_module": 0,
+        "provided_elsewhere": 0,
+        "undecided": 0,
+        "contradicted": 0,
+        "unmeasured": 0,
+        "not_evaluated": {},
+        "undecided_by_reason": {},
+        "by_kind": {},
+        "state": "MEASURED",
+        "candidates": 0,
+        "merged": 0
+      },
+      "source_sha256": "cba3fdd93045c86e393880f2b9422e73c723c5b87f2e894012e0ba65bbaeb10a",
+      "content_origin": "file_bytes"
+    }
+  ],
+  "js_file_results": [],
+  "go_file_results": [],
+  "rust_file_results": []
+}

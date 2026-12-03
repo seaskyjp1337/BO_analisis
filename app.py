@@ -1,4 +1,5 @@
 import bisect
+import logging
 import re
 import sys
 from datetime import datetime
@@ -15,6 +16,8 @@ from core.db_manager import (
     obtener_reglas_attach,
     obtener_vendedores_departamentos,
 )
+
+logger = logging.getLogger(__name__)
 
 # --- RUTAS Y ARCHIVOS ESTÁTICOS ---
 BASE_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
@@ -286,32 +289,39 @@ def expandir_departamento(dpt_cod: int):
                 tabla.update()
             break
 
+def _cargar_articulos_fdp(df_f: pd.DataFrame, dpt_cod: int, fdp_row: dict) -> None:
+    if not fdp_row["_open"] or fdp_row.get("_loaded"):
+        return
+    grp_art = _preparar_tabla(
+        df_f[(df_f["DPT"] == dpt_cod) & (df_f["FDP"] == fdp_row["FDP"])],
+        ["idArticulo", "nombreArticulo"],
+        {
+            "operaciones": ("ticket_unico", "nunique"),
+            "unidades": ("unidades", "sum"),
+            "venta_bruta": ("venta_bruta", "sum"),
+        },
+        ordenar_por="venta_bruta",
+        ascendente=False,
+    )
+    fdp_row["articulos"] = grp_art.to_dict("records")
+    fdp_row["_loaded"] = True
+
 def expandir_fdp(dpt_cod: int, fdp_cod: int):
     df_f = estado["df_filtrado_bo"]
     if df_f.empty:
         return
 
-    for row in tabla.rows:
-        if row["DPT"] == dpt_cod:
-            for fdp_row in row.get("fdps", []):
-                if fdp_row["FDP"] == fdp_cod:
-                    fdp_row["_open"] = not fdp_row.get("_open", False)
-                    if fdp_row["_open"] and not fdp_row.get("_loaded"):
-                        grp_art = _preparar_tabla(
-                            df_f[(df_f["DPT"] == dpt_cod) & (df_f["FDP"] == fdp_cod)],
-                            ["idArticulo", "nombreArticulo"],
-                            {
-                                "operaciones": ("ticket_unico", "nunique"),
-                                "unidades": ("unidades", "sum"),
-                                "venta_bruta": ("venta_bruta", "sum"),
-                            },
-                            ordenar_por="venta_bruta",
-                            ascendente=False,
-                        )
-                        fdp_row["articulos"] = grp_art.to_dict("records")
-                        fdp_row["_loaded"] = True
-                    tabla.update()
-                    return
+    row = next((r for r in tabla.rows if r["DPT"] == dpt_cod), None)
+    if row is None:
+        return
+
+    fdp_row = next((f for f in row.get("fdps", []) if f["FDP"] == fdp_cod), None)
+    if fdp_row is None:
+        return
+
+    fdp_row["_open"] = not fdp_row.get("_open", False)
+    _cargar_articulos_fdp(df_f, dpt_cod, fdp_row)
+    tabla.update()
 
 # --- 4. LÓGICA DE ANÁLISIS POR VENDEDOR, ATTACH Y DETALLE TICKET ---
 def calcular_base_attach_todos(
@@ -1472,7 +1482,6 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             def al_cambiar_check_dpt(dpt: str, valor):
                 if attach_state["sincronizando_checks"]:
                     return
-                # Al clicar desde indeterminado (None) o False, pasa a True; desde True pasa a False
                 marcado = bool(valor)
                 attach_state["sincronizando_checks"] = True
                 try:
@@ -1715,4 +1724,4 @@ if __name__ in {"__main__", "__mp_main__"}:
             reconnect_timeout=15.0,
         )
     except KeyboardInterrupt:
-        pass
+        logger.info("Aplicación detenida por el usuario (KeyboardInterrupt).")
