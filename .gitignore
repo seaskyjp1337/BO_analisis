@@ -1,13 +1,7 @@
-<<<<<<< HEAD
-
-.venv/
-__pycache__/
-build/
-dist/
-*.spec
-=======
 .venv/
 venv/
 __pycache__/
 *.pyc
->>>>>>> a9a1b6ef5f858bb0905e233e85915174312fa254
+build/
+dist/
+*.spec
