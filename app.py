@@ -411,9 +411,9 @@ def alternar_tabla_vendedores():
     visible = estado["mostrar_tabla_vendedores"]
     tabla_vendedores.visible = visible
     btn_toggle_vendedores.text = (
-        "Ocultar venta acumulada por vendedor" if visible else "Mostrar venta acumulada por vendedor"
+        "Ocultar venta acumulada" if visible else "Venta acumulada por vendedor"
     )
-    btn_toggle_vendedores.props(f"icon={'visibility_off' if visible else 'table_view'}")
+    btn_toggle_vendedores.props(f"icon={'visibility_off' if visible else 'chevron_right'}")
     if visible:
         actualizar_vista_vendedores()
 
@@ -691,6 +691,7 @@ def sincronizar_selectores_dpt_catalogo():
     refrescar_pendientes_ui()
 
 def guardar_y_reclasificar(fdp: int, nom_fdp: str, dpt: int):
+    client = ui.context.client
     nom_dpt = opciones_dpt[dpt].split(" - ", 1)[1]
     guardar_fdp_en_catalogo(fdp, nom_fdp, dpt, nom_dpt)
     if estado["catalogo_cargado"]:
@@ -713,8 +714,9 @@ def guardar_y_reclasificar(fdp: int, nom_fdp: str, dpt: int):
         actualizar_opciones_dpt()
         actualizar_vista()
 
+    with client:
+        ui.notify(f"FDP {fdp} asignada al DPT {dpt} ({nom_dpt})", type="positive")
     refrescar_pendientes_ui()
-    ui.notify(f"FDP {fdp} asignada al DPT {dpt} ({nom_dpt})", type="positive")
 
 def refrescar_pendientes_ui():
     contenedor_pendientes.clear()
@@ -732,12 +734,12 @@ def refrescar_pendientes_ui():
             with ui.row().classes(
                 "w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm"
             ):
-                ui.badge(str(fdp_cod), color="amber").classes("text-black font-bold px-3 py-1 rounded-full")
+                ui.badge(str(fdp_cod)).classes("mm-promo-badge font-bold px-3 py-1 rounded-full")
                 ui.label(fdp_nom).classes("flex-1 font-medium fx-text")
                 sel_nuevo_dpt = (
                     ui.select(opciones_dpt, label="Seleccionar Departamento")
-                    .props("rounded outlined dense")
-                    .classes("w-72")
+                    .props("outlined dense")
+                    .classes("w-72 mm-input")
                 )
 
                 def asignar_rapido(f=fdp_cod, n=fdp_nom, selector=sel_nuevo_dpt):
@@ -747,8 +749,8 @@ def refrescar_pendientes_ui():
                     guardar_y_reclasificar(f, n, int(selector.value))
 
                 ui.button("Asignar", icon="check", on_click=asignar_rapido).props(
-                    "rounded unelevated color=positive"
-                ).classes("text-white font-bold px-4 shadow-sm")
+                    "unelevated color=positive no-caps"
+                ).classes("mm-btn-solid text-white font-bold px-4")
 
 async def cargar_bo(e: events.UploadEventArguments):
     try:
@@ -776,6 +778,7 @@ async def cargar_bo(e: events.UploadEventArguments):
     lbl_archivo_activo.text = (
         f"Archivo activo: {e.file.name} ({rango_fechas} · {df_lineas['FDP'].nunique()} FDPs / {df_lineas['idArticulo'].nunique()} artículos)"
     )
+
     actualizar_vista()
     actualizar_vista_vendedores()
     refrescar_pendientes_ui()
@@ -784,7 +787,7 @@ async def cargar_bo(e: events.UploadEventArguments):
     ui.notify(
         f"""
         <div style="display: flex; align-items: center; gap: 12px;">
-            <img src="/assets/jingdos.gif" style="height: 44px; width: auto; object-fit: contain; border-radius: 12px;" />
+            <img src="/assets/jingdos.gif" style="height: 44px; width: auto; object-fit: contain; border-radius: 10px;" />
             <span>Cargado <strong>'{e.file.name}'</strong> correctamente</span>
         </div>
         """,
@@ -799,9 +802,9 @@ def alta_fdp():
         return
     guardar_y_reclasificar(int(in_fdp.value), in_nom_fdp.value or "SIN DESCRIPCIÓN", int(in_dpt.value))
 
-# --- 6. HELPERS DE UI Y ESTILOS ---
+# --- 6. HELPERS DE UI Y ESTILOS (ESTILO MEDIAMARKT) ---
 def contenedor_tab(extra_classes: str = "") -> ui.column:
-    return ui.column().classes(f"w-full max-w-7xl mx-auto px-6 pb-16 pt-4 gap-5 {extra_classes}".strip())
+    return ui.column().classes(f"w-full max-w-[1440px] mx-auto px-6 pb-16 pt-5 gap-5 {extra_classes}".strip())
 
 def _tarjeta_kpi(
     titulo: str,
@@ -811,13 +814,13 @@ def _tarjeta_kpi(
     extra_val: str = "",
     compacta: bool = False,
 ) -> ui.label:
-    pad_card = "px-4 py-2 gap-0.5 rounded-xl" if compacta else "px-7 py-4 gap-1.5 rounded-2xl"
-    cls_titulo = "text-xs md:text-sm" if compacta else "text-lg"
+    pad_card = "px-4 py-2.5 gap-0.5" if compacta else "px-6 py-4 gap-1"
+    cls_titulo = "text-xs" if compacta else "text-sm"
     cls_valor = "text-xl" if compacta else "text-3xl"
     with ui.card().classes(
-        f"w-fit flex-auto fx-card {pad_card} flex flex-col items-center justify-center text-center {extra_card}".strip()
+        f"w-fit flex-auto fx-card mm-kpi-card {pad_card} flex flex-col items-center justify-center text-center {extra_card}".strip()
     ):
-        ui.label(titulo).classes(f"{cls_titulo} font-bold fx-text text-center leading-tight whitespace-nowrap")
+        ui.label(titulo).classes(f"{cls_titulo} font-bold fx-muted text-center leading-tight whitespace-nowrap uppercase tracking-wide")
         return ui.label(valor_inicial).classes(
             f"text-center {cls_valor} font-bold {clase_valor} whitespace-nowrap leading-tight {extra_val}".strip()
         )
@@ -825,65 +828,75 @@ def _tarjeta_kpi(
 ui.add_head_html("""
 <style>
     :root {
-        --app-bg: #FFFFFF;
-        --card-bg: #FFFCF0;
-        --card-border: rgba(175, 48, 41, 0.22);
-        --card-border-sky: rgba(36, 131, 123, 0.30);
-        --card-shadow: 0 8px 22px -10px rgba(175, 48, 41, 0.12);
-        --card-shadow-hover: 0 12px 26px -10px rgba(175, 48, 41, 0.22);
-        --table-bg: #FFFCF0;
-        --table-head-bg: rgba(255, 225, 213, 0.65);
-        --table-border: rgba(16, 15, 15, 0.08);
-        --row-hover: rgba(255, 225, 213, 0.55);
-        --sub-panel-bg: rgba(255, 225, 213, 0.35);
-        --sub-panel-inner: #F2F0E5;
-        --input-bg: #FFFFFF;
-        --pill-muted-bg: #E6E4D9;
+        /* Paleta MediaMarkt Modo Claro */
+        --mm-red: #DF0000;
+        --mm-red-dark: #B80000;
+        --mm-black: #000000;
+        --mm-yellow: #FFCC00;
+        --mm-purple: #7B2CBF;
 
-        --fx-text: #100F0F;
-        --fx-muted: #6F6E69;
-        --fx-neg: #AF3029;
-        --fx-accent: #C03E35;
-        --fx-pos: #24837B;
-        --fx-warn: #AD8301;
-        --fx-info: #205EA6;
-        --fx-badge-dpt-bg: rgba(175, 48, 41, 0.12);
-        --fx-badge-dpt-fg: #AF3029;
-        --fx-badge-fdp-bg: rgba(173, 131, 0, 0.15);
-        --fx-badge-fdp-fg: #876500;
-        --fx-badge-info-bg: rgba(32, 94, 166, 0.12);
-        --fx-badge-info-fg: #205EA6;
+        --app-bg: #FFFFFF;
+        --card-bg: #FFFFFF;
+        --card-border: #E2E2E2;
+        --card-border-sky: #111111;
+        --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        --card-shadow-hover: 0 8px 22px rgba(0, 0, 0, 0.09);
+        --table-bg: #FFFFFF;
+        --table-head-bg: #F5F5F5;
+        --table-border: #E6E6E6;
+        --row-hover: #FFF2F2;
+        --sub-panel-bg: #FAFAFA;
+        --sub-panel-inner: #F2F2F2;
+        --input-bg: #FFFFFF;
+        --pill-muted-bg: #F2F2F2;
+
+        --fx-text: #111111;
+        --fx-muted: #666666;
+        --fx-neg: #DF0000;
+        --fx-accent: #DF0000;
+        --fx-pos: #008A3E;
+        --fx-warn: #B28900;
+        --fx-info: #111111;
+
+        --fx-badge-dpt-bg: rgba(223, 0, 0, 0.10);
+        --fx-badge-dpt-fg: #DF0000;
+        --fx-badge-fdp-bg: #FFCC00;
+        --fx-badge-fdp-fg: #000000;
+        --fx-badge-info-bg: #111111;
+        --fx-badge-info-fg: #FFFFFF;
     }
 
     body.body--dark {
-        --app-bg: #100F0F;
-        --card-bg: #1C1B1A;
-        --card-border: rgba(148, 40, 34, 0.45);
-        --card-border-sky: rgba(58, 169, 159, 0.30);
-        --card-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
-        --card-shadow-hover: 0 12px 28px -10px rgba(175, 48, 41, 0.24);
-        --table-bg: #1C1B1A;
-        --table-head-bg: rgba(62, 23, 21, 0.45);
-        --table-border: rgba(255, 255, 255, 0.06);
-        --row-hover: rgba(62, 23, 21, 0.45);
-        --sub-panel-bg: rgba(62, 23, 21, 0.25);
-        --sub-panel-inner: #141313;
-        --input-bg: #1C1B1A;
-        --pill-muted-bg: #282726;
+        /* Paleta MediaMarkt Modo Oscuro */
+        --app-bg: #0D0D0D;
+        --card-bg: #171717;
+        --card-border: #2C2C2C;
+        --card-border-sky: #DF0000;
+        --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.50);
+        --card-shadow-hover: 0 10px 26px rgba(223, 0, 0, 0.18);
+        --table-bg: #171717;
+        --table-head-bg: #222222;
+        --table-border: #2A2A2A;
+        --row-hover: rgba(223, 0, 0, 0.12);
+        --sub-panel-bg: #121212;
+        --sub-panel-inner: #1E1E1E;
+        --input-bg: #1F1F1F;
+        --pill-muted-bg: #242424;
 
-        --fx-text: #CECDC3;
-        --fx-muted: #878580;
-        --fx-neg: #D14D41;
-        --fx-accent: #E8705F;
-        --fx-pos: #3AA99F;
-        --fx-warn: #D0A215;
-        --fx-info: #4385BE;
-        --fx-badge-dpt-bg: rgba(62, 23, 21, 0.85);
-        --fx-badge-dpt-fg: #E8705F;
-        --fx-badge-fdp-bg: rgba(208, 162, 21, 0.16);
-        --fx-badge-fdp-fg: #ECCB60;
-        --fx-badge-info-bg: rgba(67, 133, 190, 0.16);
-        --fx-badge-info-fg: #66A0C8;
+        --fx-text: #F5F5F5;
+        --fx-muted: #9E9E9E;
+        --fx-neg: #FF4D4D;
+        --fx-accent: #FF3333;
+        --fx-pos: #00C853;
+        --fx-warn: #FFCC00;
+        --fx-info: #FFFFFF;
+
+        --fx-badge-dpt-bg: rgba(223, 0, 0, 0.22);
+        --fx-badge-dpt-fg: #FF5252;
+        --fx-badge-fdp-bg: #FFCC00;
+        --fx-badge-fdp-fg: #000000;
+        --fx-badge-info-bg: #2D2D2D;
+        --fx-badge-info-fg: #FFFFFF;
     }
 
     @font-face {
@@ -894,17 +907,99 @@ ui.add_head_html("""
         font-display: swap;
     }
     html {
-        scrollbar-gutter: stable;
+        overflow-y: overlay;
         scroll-behavior: smooth;
     }
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        overflow-x: hidden !important;
+    }
     body, .q-app, .q-table, .q-field, .q-btn, .q-tab {
-        font-family: 'Presto MM Text Pro', sans-serif !important;
+        font-family: 'Presto MM Text Pro', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
     body, .q-layout, .q-page-container, .q-page {
         background: var(--app-bg) !important;
         color: var(--fx-text) !important;
     }
     .nicegui-content { padding: 0 !important; }
+
+    /* Barra de desplazamiento superpuesta y estilizada */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(130, 130, 130, 0.45);
+        border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #DF0000;
+    }
+
+    /* Cabecera MediaMarkt borde a borde */
+    .q-header {
+        left: 0 !important;
+        right: 0 !important;
+        width: 100vw !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .mm-header-red {
+        background-color: #DF0000 !important;
+        color: #FFFFFF !important;
+        width: 100% !important;
+    }
+    .mm-logo-wrap svg {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+    }
+    .mm-circle-btn {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+        border-radius: 9999px !important;
+        background-color: #FFFFFF !important;
+        color: #111111 !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.16) !important;
+        transition: transform 0.15s ease, background-color 0.15s ease !important;
+    }
+    .mm-circle-btn:hover {
+        background-color: #F2F2F2 !important;
+        transform: translateY(-1px);
+    }
+
+    /* Botones estilo "> Ver ofertas" */
+    .mm-btn-outline {
+        border: 1.5px solid var(--fx-text) !important;
+        color: var(--fx-text) !important;
+        background-color: transparent !important;
+        border-radius: 8px !important;
+        font-weight: bold !important;
+        transition: all 0.15s ease !important;
+    }
+    .mm-btn-outline:hover {
+        background-color: var(--fx-text) !important;
+        color: var(--app-bg) !important;
+    }
+    .mm-btn-solid {
+        border-radius: 8px !important;
+        font-weight: bold !important;
+        box-shadow: none !important;
+    }
+
+    /* Badges promocionales */
+    .mm-promo-badge {
+        background-color: #FFCC00 !important;
+        color: #000000 !important;
+        font-weight: bold !important;
+    }
 
     .fx-text { color: var(--fx-text) !important; }
     .fx-muted { color: var(--fx-muted) !important; }
@@ -914,16 +1009,25 @@ ui.add_head_html("""
     .fx-warn { color: var(--fx-warn) !important; }
     .fx-info { color: var(--fx-info) !important; }
 
+    /* Tarjetas */
     .fx-card {
         background-color: var(--card-bg) !important;
         border: 1px solid var(--card-border) !important;
-        border-radius: 22px !important;
+        border-radius: 16px !important;
         box-shadow: var(--card-shadow) !important;
+        transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+    }
+    .fx-card:hover {
+        box-shadow: var(--card-shadow-hover) !important;
+    }
+    .mm-kpi-card {
+        border-top: 3px solid #DF0000 !important;
     }
     .fx-card-sky { border-color: var(--card-border-sky) !important; }
     .fx-surface-row {
         background-color: var(--card-bg) !important;
         border: 1px solid var(--card-border) !important;
+        border-radius: 12px !important;
     }
     .fx-pill-muted {
         background-color: var(--pill-muted-bg) !important;
@@ -933,44 +1037,66 @@ ui.add_head_html("""
     .fx-subpanel {
         background-color: var(--sub-panel-bg) !important;
         border: 1px solid var(--card-border) !important;
+        border-radius: 12px !important;
     }
     .fx-subpanel-inner {
         background-color: var(--sub-panel-inner) !important;
         border: 1px solid var(--table-border) !important;
+        border-radius: 10px !important;
     }
     .fx-badge-dpt { background-color: var(--fx-badge-dpt-bg); color: var(--fx-badge-dpt-fg); }
     .fx-badge-fdp { background-color: var(--fx-badge-fdp-bg); color: var(--fx-badge-fdp-fg); }
     .fx-badge-info { background-color: var(--fx-badge-info-bg); color: var(--fx-badge-info-fg); }
 
+    /* Tablas */
     .q-table__container {
-        border-radius: 22px !important;
+        border-radius: 16px !important;
         overflow: hidden !important;
         background-color: var(--table-bg) !important;
         border: 1px solid var(--table-border) !important;
         box-shadow: var(--card-shadow) !important;
     }
     .q-table thead tr { background-color: var(--table-head-bg) !important; }
-    .q-table tbody td, .q-table thead th { border-color: var(--table-border) !important; }
+    .q-table thead th {
+        font-weight: bold !important;
+        color: var(--fx-text) !important;
+        border-bottom: 2px solid #DF0000 !important;
+    }
+    .q-table tbody td { border-color: var(--table-border) !important; }
 
-    .q-field--outlined .q-field__control {
-        border-radius: 16px !important;
+    /* Inputs y buscador estilo píldora */
+    .mm-search-pill .q-field__control {
+        border-radius: 9999px !important;
+        background-color: var(--input-bg) !important;
+        border: 1.5px solid var(--card-border) !important;
+    }
+    .mm-search-pill .q-field__control:hover {
+        border-color: #111111 !important;
+    }
+    body.body--dark .mm-search-pill .q-field__control:hover {
+        border-color: #DF0000 !important;
+    }
+    .mm-input .q-field__control {
+        border-radius: 10px !important;
         background-color: var(--input-bg) !important;
     }
 
+    /* Uploader estilo MediaMarkt */
     .q-uploader {
-        border-radius: 22px !important;
+        border-radius: 16px !important;
         background-color: transparent !important;
-        border: 1.5px dashed rgba(175, 48, 41, 0.5) !important;
+        border: 2px dashed #DF0000 !important;
         box-shadow: none !important;
         padding: 0 !important;
         min-height: 0 !important;
         overflow: hidden !important;
     }
     .q-uploader__header {
-        border-radius: 20px !important;
-        background: linear-gradient(135deg, #AF3029 0%, #942822 100%) !important;
+        border-radius: 13px !important;
+        background-color: #DF0000 !important;
+        color: #FFFFFF !important;
         margin: 0 !important;
-        padding: 10px 18px !important;
+        padding: 12px 20px !important;
     }
     .q-uploader__list {
         background-color: transparent !important;
@@ -985,8 +1111,8 @@ ui.add_head_html("""
         background-color: var(--pill-muted-bg) !important;
         color: var(--fx-text) !important;
         border: 1px solid var(--card-border) !important;
-        border-left: 4px solid var(--fx-neg) !important;
-        border-radius: 14px !important;
+        border-left: 4px solid #DF0000 !important;
+        border-radius: 10px !important;
         padding: 8px 14px !important;
         min-height: 0 !important;
         box-shadow: none !important;
@@ -996,29 +1122,40 @@ ui.add_head_html("""
     .q-uploader__title { font-size: 0.9rem !important; line-height: 1.25 !important; }
     .q-uploader__subtitle { font-size: 0.75rem !important; color: var(--fx-muted) !important; margin-top: 2px !important; }
 
+    /* Evita parpadeo del scrollbar en listas cortas de checkboxes */
+    .q-expansion-item__content .q-checkbox__inner {
+        overflow: hidden;
+        border-radius: 50%;
+    }
+
+    /* Pestañas inspiradas en la píldora blanca */
     .pill-tabs, .pill-tabs .q-tabs__content {
         overflow: visible !important;
         flex-wrap: nowrap !important;
+        gap: 4px !important;
     }
     .pill-tabs .q-tab {
         border-radius: 9999px !important;
         min-height: 36px !important;
-        padding: 0 11px !important;
-        margin: 0 1px !important;
+        padding: 0 14px !important;
+        margin: 0 !important;
         overflow: hidden !important;
         max-width: 240px !important;
+        color: #FFFFFF !important;
         opacity: 1 !important;
         transition:
             max-width 0.22s ease,
             padding 0.22s ease,
             margin 0.22s ease,
             opacity 0.18s ease,
-            background-color 0.18s ease !important;
+            background-color 0.18s ease,
+            color 0.18s ease !important;
     }
     .pill-tabs .q-tab__label {
-        font-size: 0.76rem !important;
+        font-size: 0.78rem !important;
         letter-spacing: 0.01em !important;
         white-space: nowrap !important;
+        text-transform: none !important;
     }
     .pill-tabs .q-tab.tab-ticket-oculta,
     .pill-tabs .q-tab.tab-gestion-oculta,
@@ -1032,60 +1169,66 @@ ui.add_head_html("""
         opacity: 0 !important;
         pointer-events: none !important;
     }
-    .pill-tabs .q-tab:hover { background-color: rgba(255, 225, 213, 0.06) !important; }
-    .pill-tabs .q-tab--active { background-color: rgba(255, 225, 213, 0.10) !important; }
-    .pill-tabs .q-tab__indicator {
-        width: 22px !important;
-        height: 3px !important;
-        border-radius: 9999px !important;
-        margin: 0 auto !important;
-        bottom: -6px !important;
-        background-color: #FFE1D5 !important;
-        opacity: 0 !important;
-        transition: opacity 0.18s ease !important;
+    .pill-tabs .q-tab:hover {
+        background-color: rgba(0, 0, 0, 0.18) !important;
     }
-    .pill-tabs .q-tab--active .q-tab__indicator { opacity: 0.95 !important; }
+    .pill-tabs .q-tab--active {
+        background-color: #FFFFFF !important;
+        color: #111111 !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+    }
+    .pill-tabs .q-tab--active:hover {
+        background-color: #FFFFFF !important;
+    }
+    .pill-tabs .q-tab__indicator {
+        display: none !important;
+    }
 </style>
 """)
 
 # --- 7. ESTRUCTURA PRINCIPAL DE PÁGINA ---
-modo_oscuro = ui.dark_mode(value=True)
-ui.colors(primary="#AF3029", negative="#D14D41", positive="#24837B")
+modo_oscuro = ui.dark_mode(value=False)
+ui.colors(primary="#DF0000", negative="#DF0000", positive="#008A3E", warning="#FFCC00")
 
 def alternar_tema():
     modo_oscuro.toggle()
     btn_tema.props(f"icon={'light_mode' if modo_oscuro.value else 'dark_mode'}")
     btn_tema.tooltip("Cambiar a tema claro" if modo_oscuro.value else "Cambiar a tema oscuro")
 
-with ui.header().classes("bg-transparent px-4 pt-3 pb-2 shadow-none"):
-    with ui.row().classes(
-        "w-full max-w-[1520px] mx-auto items-center justify-between no-wrap gap-3 rounded-full bg-gradient-to-r from-[#AF3029] via-[#942822] to-[#6C201C] border border-[#E8705F]/30 px-5 py-2 shadow-xl"
-    ):
-        with ui.row().classes("items-center gap-3 no-wrap shrink-0"):
-            logo_path = ASSETS_DIR / "MM_logo_white.svg"
-            if logo_path.exists():
-                ui.html(logo_path.read_text(encoding="utf-8")).classes("w-32 [&>svg]:w-full [&>svg]:h-auto block")
-            ui.separator().props("vertical color=white").classes("h-6 opacity-30")
-            ui.label("Análisis BO DPT × FDP").classes("text-base xl:text-xl font-bold text-[#FFE1D5] tracking-tight whitespace-nowrap")
+with ui.header().classes("p-0 m-0 shadow-md w-full"):
+    with ui.element("div").classes("w-full mm-header-red px-6 py-3"):
+        with ui.row().classes("w-full items-center justify-between no-wrap gap-4"):
+            # Bloque Izquierdo: Logo MediaMarkt grande y centrado verticalmente + Título proporcional
+            with ui.row().classes("items-center gap-4 no-wrap shrink-0"):
+                logo_path = ASSETS_DIR / "MM_logo_white.svg"
+                if logo_path.exists():
+                    ui.html(logo_path.read_text(encoding="utf-8")).classes(
+                        "w-44 mm-logo-wrap flex items-center justify-center shrink-0"
+                    )
+                ui.separator().props("vertical color=white").classes("h-8 opacity-40 self-center")
+                ui.label("Análisis BO · DPT × FDP").classes(
+                    "text-xl xl:text-2xl font-bold text-white tracking-tight whitespace-nowrap leading-none"
+                )
 
-        with ui.row().classes("items-center gap-1.5 no-wrap shrink-0"):
-            with ui.tabs().classes("text-[#FFE1D5] pill-tabs") as tabs:
-                tab_inicio = ui.tab("Inicio", icon="home")
-                tab_analisis = ui.tab("Análisis BO", icon="analytics")
-                tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
-                tab_gestion_vend = ui.tab("Gestión Vendedores", icon="manage_accounts").classes("tab-gestion-oculta")
-                tab_gestion_dpt = ui.tab("Gestión Departamentos", icon="account_tree").classes("tab-dpt-oculta")
-                tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
-                tab_catalogo = ui.tab("Lista FDPs", icon="storage")
+            # Bloque Derecho: Pestañas tipo píldora blanca + Botón circular tema
+            with ui.row().classes("items-center gap-3 no-wrap shrink-0"):
+                with ui.tabs().classes("pill-tabs") as tabs:
+                    tab_inicio = ui.tab("Inicio", icon="home")
+                    tab_analisis = ui.tab("Análisis BO", icon="analytics")
+                    tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
+                    tab_gestion_vend = ui.tab("Gestión Vendedores", icon="manage_accounts").classes("tab-gestion-oculta")
+                    tab_gestion_dpt = ui.tab("Gestión Departamentos", icon="account_tree").classes("tab-dpt-oculta")
+                    tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
+                    tab_catalogo = ui.tab("Lista FDPs", icon="storage")
 
-            btn_tema = (
-                ui.button(icon="light_mode", on_click=alternar_tema)
-                .props("flat round dense")
-                .classes("text-[#FFE1D5] bg-white/10 hover:bg-white/20 p-2 ml-1 shrink-0")
-            )
-            btn_tema.tooltip("Cambiar a tema claro")
+                btn_tema = (
+                    ui.button(icon="dark_mode", on_click=alternar_tema)
+                    .props("flat round dense")
+                    .classes("mm-circle-btn shrink-0")
+                )
+                btn_tema.tooltip("Cambiar a tema oscuro")
 
-# --- BOTÓN FLOTANTE IR ARRIBA (VISIBLE EN TODAS LAS PESTAÑAS EXCEPTO INICIO) ---
+# --- BOTÓN FLOTANTE IR ARRIBA ---
 btn_scroll_top = (
     ui.button(
         icon="keyboard_arrow_up",
@@ -1101,7 +1244,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
     # PESTAÑA 1: INICIO
     with ui.tab_panel(tab_inicio).classes("p-0"):
         with contenedor_tab("items-center justify-center py-10"):
-            with ui.card().classes("w-full max-w-3xl fx-card rounded-3xl p-10 gap-5 items-center"):
+            with ui.card().classes("w-full max-w-3xl fx-card mm-kpi-card p-10 gap-5 items-center"):
                 ui.label("Cargar informe de BackOffice").classes("text-2xl font-bold fx-text")
                 ui.label(
                     "Arrastra o selecciona el archivo BO (.csv, .xlsx o .xls) para procesar las ventas por departamento, FDP, artículo y vendedor."
@@ -1114,7 +1257,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 ).props("flat").classes("w-full")
 
                 lbl_archivo_activo = ui.label("Ningún archivo cargado todavía.").classes(
-                    "text-xs fx-pill-muted px-4 py-1.5 rounded-full mt-1"
+                    "text-xs fx-pill-muted px-4 py-1.5 rounded-full mt-1 font-bold"
                 )
 
     # PESTAÑA 2: ANÁLISIS BO
@@ -1122,34 +1265,34 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         with contenedor_tab():
             with ui.row().classes("w-full flex-wrap gap-4 items-stretch"):
                 with ui.card().classes(
-                    "flex-1 min-w-[340px] fx-card fx-card-sky rounded-2xl px-5 py-3.5 gap-2 justify-between"
+                    "flex-1 min-w-[340px] fx-card mm-kpi-card px-5 py-3.5 gap-2 justify-between"
                 ):
                     with ui.row().classes("w-full items-center justify-between"):
-                        ui.label("Periodo de ventas").classes("text-base font-bold fx-text text-left")
+                        ui.label("Periodo de ventas").classes("text-sm font-bold fx-muted uppercase tracking-wide")
                         ui.button(icon="restart_alt", on_click=resetear_rango_fechas).props(
-                            "flat dense round size=sm color=teal"
+                            "flat dense round size=sm color=primary"
                         ).tooltip("Restaurar rango completo")
 
                     with ui.row().classes("w-full items-center gap-2.5 no-wrap"):
                         in_fecha_ini = (
                             ui.input(placeholder="DD/MM/AAAA")
-                            .props("dense outlined rounded input-class='text-base font-bold text-center'")
-                            .classes("flex-1")
+                            .props("dense outlined input-class='text-base font-bold text-center'")
+                            .classes("flex-1 mm-input")
                             .on("keydown.enter", al_escribir_fechas)
                             .on("blur", al_escribir_fechas)
                         )
                         ui.label("→").classes("fx-muted font-bold text-lg")
                         in_fecha_fin = (
                             ui.input(placeholder="DD/MM/AAAA")
-                            .props("dense outlined rounded input-class='text-base font-bold text-center'")
-                            .classes("flex-1")
+                            .props("dense outlined input-class='text-base font-bold text-center'")
+                            .classes("flex-1 mm-input")
                             .on("keydown.enter", al_escribir_fechas)
                             .on("blur", al_escribir_fechas)
                         )
 
                     slider_fechas = (
                         ui.range(min=0, max=1, value={"min": 0, "max": 1}, on_change=al_mover_slider_fechas)
-                        .props("color=teal dense")
+                        .props("color=primary dense")
                         .classes("w-full px-1")
                     )
                     in_fecha_ini.disable()
@@ -1170,14 +1313,14 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         clearable=True,
                         on_change=lambda _: actualizar_vista(),
                     )
-                    .props('outlined rounded maxlength="3" input-debounce="0"')
+                    .props('outlined maxlength="3" input-debounce="0"')
                     .on("input-value", al_escribir_dpt)
-                    .classes("w-72")
+                    .classes("w-72 mm-input")
                 )
                 buscador = ui.input(
-                    placeholder="Buscar departamento, FDP o código/nombre de artículo...",
+                    placeholder="¿Qué departamento, FDP o artículo estás buscando?",
                     on_change=lambda _: actualizar_vista(),
-                ).props("outlined rounded clearable debounce=350").classes("flex-1")
+                ).props("outlined clearable debounce=350").classes("flex-1 mm-search-pill")
 
             columnas = [
                 {"name": "expand", "label": "", "field": "expand", "align": "center", "style": "width: 48px"},
@@ -1236,7 +1379,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 <q-tr v-show="props.expand" :props="props" class="bg-transparent">
                     <q-td colspan="100%" class="p-2">
-                        <div class="mx-4 my-1 p-4 rounded-2xl fx-subpanel">
+                        <div class="mx-4 my-1 p-4 fx-subpanel">
                             <div v-if="!props.row._loaded" class="text-xs fx-muted py-2">Cargando FDPs...</div>
                             <table v-else class="w-full text-sm border-collapse">
                                 <thead>
@@ -1259,7 +1402,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                             <td class="py-2 text-center">
                                                 <q-btn
                                                     size="xs"
-                                                    style="color: var(--fx-warn)"
+                                                    style="color: var(--fx-accent)"
                                                     round
                                                     dense
                                                     flat
@@ -1281,7 +1424,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                                         <tr v-if="fdp._open">
                                             <td colspan="7" class="p-2">
-                                                <div class="mx-4 my-1 p-3 rounded-xl fx-subpanel-inner">
+                                                <div class="mx-4 my-1 p-3 fx-subpanel-inner">
                                                     <table class="w-full text-xs border-collapse">
                                                         <thead>
                                                             <tr class="fx-muted border-b border-black/10 dark:border-white/10">
@@ -1298,7 +1441,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                                                 :key="art.idArticulo"
                                                                 class="border-b border-black/5 dark:border-white/5 last:border-0 fx-row-hover"
                                                             >
-                                                                <td class="py-1.5 px-2 font-bold fx-info">{{ art.idArticulo }}</td>
+                                                                <td class="py-1.5 px-2 font-bold fx-accent">{{ art.idArticulo }}</td>
                                                                 <td class="py-1.5 px-2 fx-text">{{ art.nombreArticulo }}</td>
                                                                 <td class="py-1.5 px-2 text-right fx-text">{{ art.operaciones_txt }}</td>
                                                                 <td :class="['py-1.5 px-2 text-right', art.unidades < 0 ? 'fx-neg font-bold' : 'fx-text']">{{ art.unidades_txt }}</td>
@@ -1338,21 +1481,21 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-center"):
                 buscador_vendedor = (
                     ui.input(
-                        placeholder="Buscar por código de vendedor, nombre o Nº global de ticket...",
+                        placeholder="Buscar vendedor por SAP, nombre o Nº global de ticket...",
                         on_change=lambda _: actualizar_vista_vendedores(),
                     )
-                    .props("outlined rounded dense clearable debounce=350")
-                    .classes("w-full md:col-span-3")
+                    .props("outlined dense clearable debounce=350")
+                    .classes("w-full md:col-span-3 mm-search-pill")
                 )
 
                 btn_toggle_vendedores = (
                     ui.button(
-                        "Mostrar venta acumulada por vendedor",
-                        icon="table_view",
+                        "Venta acumulada por vendedor",
+                        icon="chevron_right",
                         on_click=alternar_tabla_vendedores,
                     )
-                    .props("rounded unelevated color=primary no-caps")
-                    .classes("w-full md:col-span-1 h-10 text-xs font-bold shadow-sm px-3")
+                    .props("flat no-caps")
+                    .classes("w-full md:col-span-1 h-10 text-xs mm-btn-outline px-3")
                 )
 
             cols_vendedores = [
@@ -1420,7 +1563,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 <q-tr v-if="props.expand" :props="props" class="bg-transparent">
                     <q-td colspan="100%" class="p-2">
-                        <div class="mx-6 my-1 p-4 rounded-2xl fx-subpanel-inner max-h-96 overflow-y-auto">
+                        <div class="mx-6 my-1 p-4 fx-subpanel-inner max-h-96 overflow-y-auto">
                             <div v-if="!props.row._loaded" class="text-xs fx-muted py-2">Cargando tickets...</div>
                             <template v-else>
                                 <table class="w-full text-sm border-collapse">
@@ -1462,7 +1605,6 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                     <q-btn
                                         size="sm"
                                         unelevated
-                                        rounded
                                         color="primary"
                                         no-caps
                                         label="Cargar 100 tickets más"
@@ -1479,27 +1621,27 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             # --- BLOQUE ATTACH POR DEPARTAMENTO Y VENDEDOR ---
             ui.separator().classes("my-1 opacity-20")
             with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
-                ui.label("Attach protectores / Arranques / McAfee por Vendedor").classes("text-lg font-bold fx-text")
+                ui.label("Attach por vendedor").classes("text-xl font-bold fx-text")
                 with ui.row().classes("items-center gap-2"):
                     btn_gestionar_vend = (
                         ui.button(
-                            "Gestionar Vendedores",
-                            icon="manage_accounts",
+                            "Gestionar vendedores",
+                            icon="chevron_right",
                             on_click=abrir_gestion_vendedores,
                         )
-                        .props("outline rounded dense size=sm color=primary no-caps")
-                        .classes("px-3 font-bold")
+                        .props("flat dense size=sm no-caps")
+                        .classes("mm-btn-outline px-3 py-1 text-xs")
                     )
                     ui.button(
                         "Activar todos",
                         icon="check_box",
                         on_click=lambda: cambiar_todos_attach(True),
-                    ).props("flat dense rounded size=sm color=teal")
+                    ).props("flat dense size=sm color=positive no-caps").classes("font-bold")
                     ui.button(
                         "Desactivar todos",
                         icon="check_box_outline_blank",
                         on_click=lambda: cambiar_todos_attach(False),
-                    ).props("flat dense rounded size=sm color=grey")
+                    ).props("flat dense size=sm color=grey no-caps").classes("font-bold")
 
             attach_state = {
                 "df_maestro": obtener_vendedor_departamento(),
@@ -1512,9 +1654,9 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             }
             widgets_dpt = {}
 
-            with ui.card().classes("w-full fx-card rounded-2xl p-4 gap-3"):
+            with ui.card().classes("w-full fx-card p-4 gap-3"):
                 ui.label("Filtro por Departamento y Trabajadores:").classes(
-                    "text-xs font-bold fx-muted uppercase"
+                    "text-xs font-bold fx-muted uppercase tracking-wide"
                 )
                 contenedor_filtros_attach = ui.element("div").classes(
                     "w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-start"
@@ -1601,6 +1743,19 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             def al_cambiar_check_dpt(dpt: str, valor):
                 if attach_state["sincronizando_checks"]:
                     return
+                marcado = valor is not False
+                attach_state["sincronizando_checks"] = True
+                try:
+                    widgets_dpt[dpt].value = marcado
+                    for uid in attach_state["uids_por_dpt"].get(dpt, []):
+                        attach_state["checks_vend"][uid].value = marcado
+                finally:
+                    attach_state["sincronizando_checks"] = False
+                refrescar_tabla_attach()
+
+
+                if attach_state["sincronizando_checks"]:
+                    return
                 marcado = bool(valor)
                 attach_state["sincronizando_checks"] = True
                 try:
@@ -1630,12 +1785,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 df_m = attach_state["df_maestro"]
                 if df_m.empty:
-                    btn_gestionar_vend.text = "Gestionar Vendedores"
+                    btn_gestionar_vend.text = "Gestionar vendedores"
                     return
 
                 otros_cnt = int((df_m["departamento"] == "OTROS").sum())
                 btn_gestionar_vend.text = (
-                    f"Gestionar Vendedores ({otros_cnt} en OTROS)" if otros_cnt > 0 else "Gestionar Vendedores"
+                    f"Gestionar vendedores ({otros_cnt} en OTROS)" if otros_cnt > 0 else "Gestionar vendedores"
                 )
 
                 with contenedor_filtros_attach:
@@ -1646,18 +1801,18 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         val_inicial = True if activos_cnt == total_cnt else (False if activos_cnt == 0 else None)
 
                         uids_dpt = []
-                        with ui.card().classes("w-full fx-subpanel-inner rounded-xl p-2.5 gap-1"):
+                        with ui.card().classes("w-full fx-subpanel-inner p-2.5 gap-1"):
                             chk_dpt = ui.checkbox(
                                 f"{dpt_str} ({total_cnt})",
                                 value=val_inicial,
                                 on_change=lambda e, d=dpt_str: al_cambiar_check_dpt(d, e.value),
-                            ).props("dense color=teal toggle-indeterminate").classes("font-bold text-sm fx-text")
+                            ).props("dense color=primary").classes("font-bold text-sm fx-text")
                             widgets_dpt[dpt_str] = chk_dpt
 
                             with ui.expansion("Trabajadores", icon="people").props(
                                 "dense header-class='text-xs fx-muted px-1'"
                             ).classes("w-full"):
-                                with ui.column().classes("w-full gap-0.5 pl-1 pt-1 max-h-48 overflow-y-auto"):
+                                with ui.column().classes("w-full gap-0.5 pl-1 pr-1 py-1 max-h-48 overflow-y-auto overflow-x-hidden"):
                                     for _, vend in grp_dpt.iterrows():
                                         uid = f"{dpt_str}_{int(vend['idSAP'])}"
                                         uids_dpt.append(uid)
@@ -1665,7 +1820,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                             f"{vend['nombreVendedor']} ({int(vend['idSAP'])})",
                                             value=bool(vend["activo"] == 1),
                                             on_change=lambda _, d=dpt_str: al_cambiar_check_vendedor(d),
-                                        ).props("dense size=xs color=primary").classes("text-xs fx-text")
+                                        ).props("dense size=xs color=primary").classes("w-full text-xs fx-text")
                                         attach_state["checks_vend"][uid] = chk_v
 
                         attach_state["uids_por_dpt"][dpt_str] = uids_dpt
@@ -1674,7 +1829,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
             reconstruir_filtros_attach()
 
-            with ui.card().classes("w-full fx-card fx-card-sky rounded-2xl px-5 py-3"):
+            with ui.card().classes("w-full fx-card mm-kpi-card px-5 py-3"):
                 with ui.row().classes("w-full grid grid-cols-2 md:grid-cols-5 gap-3 text-center"):
                     with ui.column().classes("items-center gap-0"):
                         ui.label("Total Smartphone (Uds/PRO)").classes("text-xs fx-muted font-bold")
@@ -1743,6 +1898,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
     # PESTAÑA 3B: GESTIÓN DE VENDEDORES
     def guardar_y_actualizar_vendedor(id_sap: int, nombre: str, departamento: str, activo: int = 1):
+        client = ui.context.client
         nombre_limpio = str(nombre or "").strip()
         if not nombre_limpio:
             ui.notify("Indica el nombre del vendedor", type="warning")
@@ -1758,8 +1914,9 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         attach_state["dpts_vendedor"] = obtener_departamentos_vendedor()
         reconstruir_filtros_attach()
         actualizar_vista_vendedores()
+        with client:
+            ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) guardado en {departamento}", type="positive")
         refrescar_gestion_vendedores_ui()
-        ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) guardado en {departamento}", type="positive")
 
     def alternar_lista_otros_vendedores():
         estado["otros_vend_expandido"] = not estado["otros_vend_expandido"]
@@ -1786,21 +1943,21 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         "Comprimir lista" if expandido else "Expandir lista",
                         icon="expand_less" if expandido else "expand_more",
                         on_click=alternar_lista_otros_vendedores,
-                    ).props("outline rounded dense size=sm color=amber no-caps").classes("px-3 font-bold")
+                    ).props("flat dense size=sm no-caps").classes("mm-btn-outline px-3 text-xs")
 
                 if expandido:
                     for _, row in df_otros.iterrows():
                         sap_cod = int(row["idSAP"])
                         vend_nom = str(row["nombreVendedor"])
                         with ui.row().classes(
-                            "w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm"
+                            "w-full items-center gap-3 fx-surface-row px-4 py-3 shadow-sm"
                         ):
-                            ui.badge(str(sap_cod), color="amber").classes("text-black font-bold px-3 py-1 rounded-full")
+                            ui.badge(str(sap_cod)).classes("mm-promo-badge font-bold px-3 py-1 rounded-full")
                             ui.label(vend_nom).classes("flex-1 font-medium fx-text")
                             sel_nuevo_dpt_vend = (
                                 ui.select(dpts_disponibles, label="Departamento destino")
-                                .props("rounded outlined dense")
-                                .classes("w-64")
+                                .props("outlined dense")
+                                .classes("w-64 mm-input")
                             )
 
                             def asignar_vend_rapido(s=sap_cod, n=vend_nom, selector=sel_nuevo_dpt_vend):
@@ -1810,8 +1967,8 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                 guardar_y_actualizar_vendedor(s, n, str(selector.value), 1)
 
                             ui.button("Asignar", icon="check", on_click=asignar_vend_rapido).props(
-                                "rounded unelevated color=positive"
-                            ).classes("text-white font-bold px-4 shadow-sm")
+                                "unelevated color=positive no-caps"
+                            ).classes("mm-btn-solid text-white font-bold px-4")
 
         if not df_m.empty:
             df_tabla = df_m.copy()
@@ -1841,31 +1998,31 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 with ui.row().classes("items-center gap-2"):
                     ui.button(
                         "Gestionar Departamentos",
-                        icon="account_tree",
+                        icon="chevron_right",
                         on_click=abrir_gestion_departamentos,
-                    ).props("outline rounded color=teal no-caps").classes("px-4 font-bold")
+                    ).props("flat no-caps").classes("mm-btn-outline px-4 text-xs")
                     ui.button(
                         "Volver a Vendedores",
                         icon="arrow_back",
                         on_click=cerrar_gestion_vendedores,
-                    ).props("rounded outline color=primary").classes("px-4")
+                    ).props("flat no-caps").classes("mm-btn-outline px-4 text-xs")
 
             contenedor_vend_otros = ui.column().classes("w-full gap-2.5")
 
-            with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+            with ui.card().classes("w-full fx-card p-5 gap-3"):
                 ui.label("Alta o edición manual de vendedor").classes("text-lg font-semibold fx-text")
                 with ui.row().classes("w-full gap-3 items-center flex-wrap"):
-                    in_vend_sap = ui.number("Código SAP", format="%.0f").props("outlined rounded dense").classes("w-36")
-                    in_vend_nom = ui.input("Nombre Vendedor").props("outlined rounded dense").classes("flex-1 min-w-[200px]")
+                    in_vend_sap = ui.number("Código SAP", format="%.0f").props("outlined dense").classes("w-36 mm-input")
+                    in_vend_nom = ui.input("Nombre Vendedor").props("outlined dense").classes("flex-1 min-w-[200px] mm-input")
                     in_vend_dpt = (
                         ui.select(attach_state["dpts_vendedor"], label="Departamento")
-                        .props("outlined rounded dense")
-                        .classes("w-56")
+                        .props("outlined dense")
+                        .classes("w-56 mm-input")
                     )
-                    chk_vend_activo = ui.checkbox("Activo por defecto", value=True).props("dense color=teal").classes("fx-text")
+                    chk_vend_activo = ui.checkbox("Activo por defecto", value=True).props("dense color=primary").classes("fx-text")
                     ui.button("Guardar Vendedor", icon="person_add", on_click=alta_vendedor_manual).props(
-                        "rounded unelevated color=primary"
-                    ).classes("px-5")
+                        "unelevated color=primary no-caps"
+                    ).classes("mm-btn-solid px-5")
 
             cols_maestro_vend = [
                 {"name": "departamento", "label": "Departamento", "field": "departamento", "sortable": True, "align": "left"},
@@ -1893,7 +2050,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 '<q-td key="activo" :props="props" class="text-center"><span :class="props.row.activo ? \'fx-pos font-bold\' : \'fx-muted\'">{{ props.row.activo ? "Sí" : "No" }}</span></q-td>',
             )
 
-    # PESTAÑA 3C: GESTIÓN DE DEPARTAMENTOS (NUEVA PESTAÑA DESLIZANTE)
+    # PESTAÑA 3C: GESTIÓN DE DEPARTAMENTOS
     def refrescar_gestion_departamentos_ui():
         dpts_vend = obtener_departamentos_vendedor()
         attach_state["dpts_vendedor"] = dpts_vend
@@ -1936,12 +2093,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     "Volver",
                     icon="arrow_back",
                     on_click=cerrar_gestion_departamentos,
-                ).props("rounded outline color=primary").classes("px-4")
+                ).props("flat no-caps").classes("mm-btn-outline px-4 text-xs")
 
             with ui.row().classes("w-full grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"):
                 # BLOQUE A: DEPARTAMENTOS DE VENDEDORES (ATTACH)
                 with ui.column().classes("w-full gap-3"):
-                    with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                    with ui.card().classes("w-full fx-card p-5 gap-3"):
                         ui.label("Departamentos de Vendedores (Attach)").classes("text-lg font-semibold fx-text")
                         ui.label(
                             "Añade secciones para clasificar vendedores (ej. GAMMA BLANCA, TELEVISION, MOVILIDAD...)."
@@ -1949,13 +2106,13 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         with ui.row().classes("w-full gap-3 items-center"):
                             in_nuevo_dpt_vend = (
                                 ui.input("Nombre departamento")
-                                .props("outlined rounded dense")
-                                .classes("flex-1")
+                                .props("outlined dense")
+                                .classes("flex-1 mm-input")
                                 .on("keydown.enter", crear_departamento_vendedor_ui)
                             )
                             ui.button("Añadir", icon="add", on_click=crear_departamento_vendedor_ui).props(
-                                "rounded unelevated color=primary"
-                            ).classes("px-4")
+                                "unelevated color=primary no-caps"
+                            ).classes("mm-btn-solid px-4")
 
                     tabla_dpts_vend = ui.table(
                         columns=[
@@ -1972,7 +2129,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 # BLOQUE B: DEPARTAMENTOS NUMÉRICOS DE CATÁLOGO BO (DPT)
                 with ui.column().classes("w-full gap-3"):
-                    with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                    with ui.card().classes("w-full fx-card p-5 gap-3"):
                         ui.label("Departamentos de Catálogo BO (DPT)").classes("text-lg font-semibold fx-text")
                         ui.label(
                             "Añade o renombra códigos DPT numéricos para asignar nuevas FDPs en Lista FDPs."
@@ -1980,18 +2137,18 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         with ui.row().classes("w-full gap-3 items-center"):
                             in_nuevo_dpt_cod = (
                                 ui.number("Código DPT", format="%.0f")
-                                .props("outlined rounded dense")
-                                .classes("w-32")
+                                .props("outlined dense")
+                                .classes("w-32 mm-input")
                             )
                             in_nuevo_dpt_nom = (
                                 ui.input("Nombre DPT")
-                                .props("outlined rounded dense")
-                                .classes("flex-1")
+                                .props("outlined dense")
+                                .classes("flex-1 mm-input")
                                 .on("keydown.enter", crear_departamento_catalogo_ui)
                             )
                             ui.button("Guardar", icon="save", on_click=crear_departamento_catalogo_ui).props(
-                                "rounded unelevated color=teal"
-                            ).classes("px-4")
+                                "unelevated color=primary no-caps"
+                            ).classes("mm-btn-solid px-4")
 
                     tabla_dpts_cat = ui.table(
                         columns=[
@@ -2016,23 +2173,22 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     "Volver a Vendedores",
                     icon="arrow_back",
                     on_click=volver_a_vendedores,
-                ).props("rounded outline color=primary").classes("px-4")
+                ).props("flat no-caps").classes("mm-btn-outline px-4 text-xs")
 
             with ui.row().classes("w-full flex-wrap gap-4 items-stretch"):
                 lbl_ticket_id = _tarjeta_kpi(
                     "Nº Global (Único)",
                     "Selecciona un ticket desde Análisis Vendedor",
-                    "fx-info",
-                    extra_card="fx-card-sky",
+                    "fx-accent",
                     extra_val="!text-lg font-mono",
                 )
 
                 with ui.card().classes(
-                    "w-fit flex-auto fx-card rounded-2xl px-7 py-4 flex flex-col items-center justify-center text-center gap-1"
+                    "w-fit flex-auto fx-card mm-kpi-card px-6 py-4 flex flex-col items-center justify-center text-center gap-1"
                 ):
-                    ui.label("Fecha / Vendedor").classes("text-lg font-bold fx-text text-center leading-tight whitespace-nowrap")
-                    lbl_ticket_fecha = ui.label("-").classes("text-center text-2xl font-bold fx-warn whitespace-nowrap")
-                    lbl_ticket_vendedor = ui.label("-").classes("text-center text-sm font-medium fx-info whitespace-nowrap")
+                    ui.label("Fecha / Vendedor").classes("text-sm font-bold fx-muted text-center leading-tight whitespace-nowrap uppercase tracking-wide")
+                    lbl_ticket_fecha = ui.label("-").classes("text-center text-2xl font-bold fx-text whitespace-nowrap")
+                    lbl_ticket_vendedor = ui.label("-").classes("text-center text-sm font-medium fx-muted whitespace-nowrap")
 
                 lbl_ticket_uds = _tarjeta_kpi("Unidades (Ctd)", "0", "fx-accent")
                 lbl_ticket_total = _tarjeta_kpi("Total Ticket (VK-Brutto)", "0,00 €", "fx-pos")
@@ -2073,20 +2229,20 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             contenedor_pendientes = ui.column().classes("w-full gap-2.5 mb-2")
             refrescar_pendientes_ui()
 
-            with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+            with ui.card().classes("w-full fx-card p-5 gap-3"):
                 with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
                     ui.label("Alta o edición manual en la base de datos SQLite").classes("text-lg font-semibold fx-text")
                     ui.button(
                         "Gestionar Departamentos",
-                        icon="account_tree",
+                        icon="chevron_right",
                         on_click=abrir_gestion_departamentos,
-                    ).props("outline rounded dense size=sm color=teal no-caps").classes("px-3 font-bold")
+                    ).props("flat dense size=sm no-caps").classes("mm-btn-outline px-3 py-1 text-xs")
 
                 with ui.row().classes("w-full gap-3 items-center"):
-                    in_fdp = ui.number("Código FDP", format="%.0f").props("outlined rounded dense").classes("w-36")
-                    in_nom_fdp = ui.input("Nombre FDP").props("outlined rounded dense").classes("flex-1")
-                    in_dpt = ui.select(opciones_dpt, label="Departamento").props("outlined rounded dense").classes("w-72")
-                    ui.button("Guardar en BD", icon="save", on_click=alta_fdp).props("rounded unelevated color=primary").classes("px-5")
+                    in_fdp = ui.number("Código FDP", format="%.0f").props("outlined dense").classes("w-36 mm-input")
+                    in_nom_fdp = ui.input("Nombre FDP").props("outlined dense").classes("flex-1 mm-input")
+                    in_dpt = ui.select(opciones_dpt, label="Departamento").props("outlined dense").classes("w-72 mm-input")
+                    ui.button("Guardar en BD", icon="save", on_click=alta_fdp).props("unelevated color=primary no-caps").classes("mm-btn-solid px-5")
 
             cols_cat = [
                 {"name": "dpt", "label": "DPT", "field": "dpt", "sortable": True, "align": "left"},
