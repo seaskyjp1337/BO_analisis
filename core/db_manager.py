@@ -24,8 +24,45 @@ def _conectar() -> sqlite3.Connection:
     return conn
 
 
+def _migrar_vendedor_departamento_si_procede(conn: sqlite3.Connection) -> None:
+    """Si vendedor_departamento aún tiene la columna antigua 'id', la recrea con idSAP como PRIMARY KEY única."""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(vendedor_departamento)").fetchall()]
+    if not cols or "id" not in cols:
+        return
+
+    conn.executescript(
+        """
+        CREATE TABLE vendedor_departamento_nueva (
+            idSAP INTEGER NOT NULL PRIMARY KEY,
+            nombreVendedor TEXT NOT NULL,
+            departamento TEXT NOT NULL,
+            activo INTEGER NOT NULL DEFAULT 1
+        );
+
+        INSERT INTO vendedor_departamento_nueva (idSAP, nombreVendedor, departamento, activo)
+        SELECT idSAP, nombreVendedor, departamento, activo
+        FROM (
+            SELECT
+                idSAP,
+                nombreVendedor,
+                departamento,
+                activo,
+                ROW_NUMBER() OVER (
+                    PARTITION BY idSAP
+                    ORDER BY CASE WHEN departamento = 'OTROS' THEN 1 ELSE 0 END, id DESC
+                ) AS rn
+            FROM vendedor_departamento
+        )
+        WHERE rn = 1;
+
+        DROP TABLE vendedor_departamento;
+        ALTER TABLE vendedor_departamento_nueva RENAME TO vendedor_departamento;
+        """
+    )
+
+
 def inicializar_bd():
-    """Asegura las tablas base y las de Attach por departamento sin alterar tablas existentes."""
+    """Asegura las tablas base y las de Attach por departamento."""
     with _conectar() as conn:
         conn.execute(
             """
@@ -101,14 +138,16 @@ def inicializar_bd():
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS vendedor_departamento (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                idSAP INTEGER NOT NULL,
+                idSAP INTEGER NOT NULL PRIMARY KEY,
                 nombreVendedor TEXT NOT NULL,
                 departamento TEXT NOT NULL,
                 activo INTEGER NOT NULL DEFAULT 1
             )
             """
         )
+
+        # Migra automáticamente si la tabla venía del esquema antiguo con columna 'id'
+        _migrar_vendedor_departamento_si_procede(conn)
 
         cur = conn.cursor()
 
@@ -200,9 +239,7 @@ def inicializar_bd():
                 (63717, "Lis Urdaneta Leon", "INFORMATICA", 1),
                 (44152, "Gerard Rourera Adell", "INFORMATICA", 1),
                 (62315, "Marcus Tomas Sansano", "INFORMATICA", 1),
-                (42153, "Joan Garcia Guixé", "INFORMATICA", 1),
                 (64562, "Julián Ortiz", "INFORMATICA", 1),
-                (53767, "Óscar Villares Prieto", "INFORMATICA", 1),
                 # INNOVATION
                 (50931, "Johanna Pérez Martínez", "INNOVATION", 1),
                 (60634, "Miguel Giménez", "INNOVATION", 1),
@@ -284,7 +321,10 @@ def inicializar_bd():
                 (987989, "Mirakl", "OTROS", 0),
             ]
             cur.executemany(
-                "INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo) VALUES (?, ?, ?, ?)",
+                """
+                INSERT OR IGNORE INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
+                VALUES (?, ?, ?, ?)
+                """,
                 vendedores_iniciales,
             )
 
@@ -425,64 +465,42 @@ def registrar_vendedores_nuevos(ids_vendedor: list[int]):
             "INSERT OR IGNORE INTO vendedor (idVendedor, nombreVendedor) VALUES (?, ?)",
             [(sap, f"Vendedor {sap}") for sap in ids_limpios],
         )
-        existentes_dpt = {
-            r[0] for r in conn.execute("SELECT DISTINCT idSAP FROM vendedor_departamento").fetchall()
-        }
-        nuevos_dpt = [
-            (sap, f"Vendedor {sap}", "OTROS", 0)
-            for sap in ids_limpios
-            if sap not in existentes_dpt
-        ]
-        if nuevos_dpt:
-            conn.executemany(
-                "INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo) VALUES (?, ?, ?, ?)",
-                nuevos_dpt,
-            )
+        conn.executemany(
+            """
+            INSERT OR IGNORE INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
+            VALUES (?, ?, 'OTROS', 0)
+            """,
+            [(sap, f"Vendedor {sap}") for sap in ids_limpios],
+        )
 
 
 def guardar_vendedor_departamento(id_sap: int, nombre_vendedor: str, departamento: str, activo: int = 1) -> None:
-    """Inserta o actualiza un vendedor y su departamento asignado en la base de datos."""
+    """Inserta o actualiza un vendedor (idSAP único) y su departamento asignado en la base de datos."""
     sap = int(id_sap)
     nombre_limpio = nombre_vendedor.strip()
     dpt_limpio = departamento.strip().upper()
     activo_int = int(activo)
 
     with _conectar() as conn:
-        cur = conn.cursor()
-
         if dpt_limpio != "OTROS":
-            cur.execute(
+            conn.execute(
                 "INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden) VALUES (?, 50)",
                 (dpt_limpio,),
             )
-            cur.execute(
-                "DELETE FROM vendedor_departamento WHERE idSAP = ? AND departamento = 'OTROS'",
-                (sap,),
-            )
 
-        cur.execute(
+        conn.execute(
             """
-            UPDATE vendedor_departamento
-            SET nombreVendedor = ?, activo = ?
-            WHERE idSAP = ? AND departamento = ?
+            INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(idSAP) DO UPDATE SET
+                nombreVendedor = excluded.nombreVendedor,
+                departamento = excluded.departamento,
+                activo = excluded.activo
             """,
-            (nombre_limpio, activo_int, sap, dpt_limpio),
+            (sap, nombre_limpio, dpt_limpio, activo_int),
         )
 
-        if cur.rowcount == 0:
-            cur.execute(
-                """
-                INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
-                VALUES (?, ?, ?, ?)
-                """,
-                (sap, nombre_limpio, dpt_limpio, activo_int),
-            )
-
-        cur.execute(
-            "UPDATE vendedor_departamento SET nombreVendedor = ? WHERE idSAP = ?",
-            (nombre_limpio, sap),
-        )
-        cur.execute(
+        conn.execute(
             """
             INSERT INTO vendedor (idVendedor, nombreVendedor)
             VALUES (?, ?)
@@ -520,11 +538,11 @@ def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
 
 
 def obtener_vendedor_departamento() -> pd.DataFrame:
-    """Devuelve el maestro de vendedores por departamento desde vendedor_departamento."""
+    """Devuelve el maestro de vendedores con su departamento único desde vendedor_departamento."""
     with _conectar() as conn:
         return pd.read_sql(
             """
-            SELECT vd.id, vd.idSAP, vd.nombreVendedor, vd.departamento, vd.activo
+            SELECT vd.idSAP, vd.nombreVendedor, vd.departamento, vd.activo
             FROM vendedor_departamento vd
             LEFT JOIN departamentos_vendedor dv ON vd.departamento = dv.nombre
             ORDER BY
@@ -535,7 +553,7 @@ def obtener_vendedor_departamento() -> pd.DataFrame:
             conn,
         )
 
-        
+
 def obtener_reglas_attach() -> dict[tuple[str, str], set[int]]:
     """Devuelve {(kpi, tipo): {product_group_id, ...}} desde SQLite."""
     with _conectar() as conn:

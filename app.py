@@ -92,6 +92,15 @@ def parsear_fecha_usuario(texto: str):
 def actualizar_color_kpi(etiqueta: ui.label, valor: float, clase_positiva: str):
     etiqueta.classes(remove=f"{clase_positiva} fx-neg", add="fx-neg" if valor < 0 else clase_positiva)
 
+def actualizar_color_attach_kpi(etiqueta: ui.label, pct: float, umbral_verde: float, umbral_amarillo: float):
+    if pct >= umbral_verde:
+        clase = "fx-pos"
+    elif pct >= umbral_amarillo:
+        clase = "fx-warn"
+    else:
+        clase = "fx-neg"
+    etiqueta.classes(remove="fx-pos fx-warn fx-neg fx-muted", add=clase)
+
 def _recalcular_df_fecha():
     df = estado["df_lineas"]
     f_ini, f_fin = estado["fecha_ini"], estado["fecha_fin"]
@@ -129,6 +138,19 @@ def actualizar_opciones_dpt():
     sel_dpt.options = opciones
     if sel_dpt.value not in opciones:
         sel_dpt.value = "TODOS"
+
+def obtener_maestro_vendedores_activos_archivo() -> pd.DataFrame:
+    """Devuelve del maestro SQLite únicamente los vendedores detectados en el archivo BO cargado (1 fila por idSAP)."""
+    df_l = estado["df_lineas"]
+    if df_l.empty:
+        return pd.DataFrame(columns=["idSAP", "nombreVendedor", "departamento", "activo"])
+
+    saps_archivo = set(df_l["idVendedor"].dropna().astype(int).unique().tolist())
+    df_m = obtener_vendedor_departamento()
+    if df_m.empty:
+        return df_m
+
+    return df_m[df_m["idSAP"].astype(int).isin(saps_archivo)].copy()
 
 # --- 2. CONTROL DE FILTRO DE FECHAS ---
 def _aplicar_rango_fechas(idx_min: int, idx_max: int, actualizar_slider: bool = True, refrescar: bool = True):
@@ -338,7 +360,7 @@ def calcular_base_attach_todos(
     df_maestro: pd.DataFrame,
     reglas: dict[tuple[str, str], set[int]],
 ) -> list[dict]:
-    """Precalcula las métricas de Attach para TODOS los vendedores una sola vez por rango de fechas."""
+    """Precalcula las métricas de Attach (1 fila única por vendedor y su equipo asignado)."""
     if df_maestro.empty:
         return []
 
@@ -390,7 +412,7 @@ def calcular_base_attach_todos(
         mc_pct = calc_pct(mc_uds, mc_base)
 
         filas.append({
-            "row_uid": f"{dpt}_{sap}",
+            "row_uid": str(sap),
             "idSAP": sap,
             "nombreVendedor": nom,
             "nombreVendedor_lower": nom.lower(),
@@ -771,7 +793,21 @@ async def cargar_bo(e: events.UploadEventArguments):
     actualizar_opciones_dpt()
     inicializar_controles_fecha()
 
-    attach_state["df_maestro"] = obtener_vendedor_departamento()
+    # Detectar vendedores nuevos del archivo y darlos de alta una sola vez en OTROS
+    df_m_actual = obtener_vendedor_departamento()
+    saps_existentes = set(df_m_actual["idSAP"].astype(int).tolist()) if not df_m_actual.empty else set()
+    vendedores_archivo = (
+        df_lineas[["idVendedor", "nombreVendedor"]]
+        .dropna(subset=["idVendedor"])
+        .drop_duplicates(subset=["idVendedor"])
+    )
+    for row_v in vendedores_archivo.itertuples(index=False):
+        sap_v = int(row_v.idVendedor)
+        if sap_v not in saps_existentes:
+            nom_v = str(row_v.nombreVendedor or f"VENDEDOR {sap_v}").strip()
+            guardar_vendedor_departamento(sap_v, nom_v, "OTROS", 1)
+
+    attach_state["df_maestro"] = obtener_maestro_vendedores_activos_archivo()
     reconstruir_filtros_attach()
     refrescar_gestion_vendedores_ui()
 
@@ -1085,14 +1121,14 @@ ui.add_head_html("""
     .q-uploader {
         border-radius: 16px !important;
         background-color: transparent !important;
-        border: 2px dashed #DF0000 !important;
+        border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
         min-height: 0 !important;
         overflow: hidden !important;
     }
     .q-uploader__header {
-        border-radius: 13px !important;
+        border-radius: 16px !important;
         background-color: #DF0000 !important;
         color: #FFFFFF !important;
         margin: 0 !important;
@@ -1126,6 +1162,15 @@ ui.add_head_html("""
     .q-expansion-item__content .q-checkbox__inner {
         overflow: hidden;
         border-radius: 50%;
+    }
+
+    /* Menú desplegable de módulos Attach */
+    .mm-menu-card {
+        background-color: var(--card-bg) !important;
+        color: var(--fx-text) !important;
+        border: 1px solid var(--card-border) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16) !important;
     }
 
     /* Pestañas inspiradas en la píldora blanca */
@@ -1198,7 +1243,6 @@ def alternar_tema():
 with ui.header().classes("p-0 m-0 shadow-md w-full"):
     with ui.element("div").classes("w-full mm-header-red px-6 py-3"):
         with ui.row().classes("w-full items-center justify-between no-wrap gap-4"):
-            # Bloque Izquierdo: Logo MediaMarkt grande y centrado verticalmente + Título proporcional
             with ui.row().classes("items-center gap-4 no-wrap shrink-0"):
                 logo_path = ASSETS_DIR / "MM_logo_white.svg"
                 if logo_path.exists():
@@ -1210,7 +1254,6 @@ with ui.header().classes("p-0 m-0 shadow-md w-full"):
                     "text-xl xl:text-2xl font-bold text-white tracking-tight whitespace-nowrap leading-none"
                 )
 
-            # Bloque Derecho: Pestañas tipo píldora blanca + Botón circular tema
             with ui.row().classes("items-center gap-3 no-wrap shrink-0"):
                 with ui.tabs().classes("pill-tabs") as tabs:
                     tab_inicio = ui.tab("Inicio", icon="home")
@@ -1621,17 +1664,44 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             # --- BLOQUE ATTACH POR DEPARTAMENTO Y VENDEDOR ---
             ui.separator().classes("my-1 opacity-20")
             with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
-                ui.label("Attach por vendedor").classes("text-xl font-bold fx-text")
-                with ui.row().classes("items-center gap-2"):
-                    btn_gestionar_vend = (
-                        ui.button(
-                            "Gestionar vendedores",
-                            icon="chevron_right",
-                            on_click=abrir_gestion_vendedores,
-                        )
-                        .props("flat dense size=sm no-caps")
-                        .classes("mm-btn-outline px-3 py-1 text-xs")
-                    )
+                ui.label("Attach por vendedor (detectados en archivo)").classes("text-xl font-bold fx-text")
+                with ui.row().classes("items-center gap-2 flex-wrap"):
+                    # Botón desplegable modular para elegir qué bloques de cálculo son visibles
+                    with ui.button("Cálculos visibles (4/5)", icon="view_column").props(
+                        "flat dense size=sm no-caps"
+                    ).classes("mm-btn-outline px-3 py-1 text-xs") as btn_modulos_attach:
+                        with ui.menu().props("auto-close=false").classes("mm-menu-card p-3 min-w-[240px]"):
+                            ui.label("Bloques de cálculo visibles").classes(
+                                "text-xs font-bold fx-muted uppercase tracking-wide pb-2"
+                            )
+                            ui.separator().classes("mb-2 opacity-20")
+                            with ui.column().classes("w-full gap-1.5"):
+                                chk_mod_sp = ui.checkbox(
+                                    "Smartphone (Protectores)",
+                                    value=True,
+                                    on_change=lambda e: alternar_modulo_attach("SP", bool(e.value)),
+                                ).props("dense color=primary").classes("text-xs font-bold fx-text")
+                                chk_mod_tb = ui.checkbox(
+                                    "Tablet (Protectores)",
+                                    value=True,
+                                    on_change=lambda e: alternar_modulo_attach("TB", bool(e.value)),
+                                ).props("dense color=primary").classes("text-xs font-bold fx-text")
+                                chk_mod_sw = ui.checkbox(
+                                    "Smartwatch (Protectores)",
+                                    value=True,
+                                    on_change=lambda e: alternar_modulo_attach("SW", bool(e.value)),
+                                ).props("dense color=primary").classes("text-xs font-bold fx-text")
+                                chk_mod_ar = ui.checkbox(
+                                    "Arranques PC",
+                                    value=True,
+                                    on_change=lambda e: alternar_modulo_attach("AR", bool(e.value)),
+                                ).props("dense color=primary").classes("text-xs font-bold fx-text")
+                                chk_mod_mc = ui.checkbox(
+                                    "McAfee",
+                                    value=False,
+                                    on_change=lambda e: alternar_modulo_attach("MC", bool(e.value)),
+                                ).props("dense color=primary").classes("text-xs font-bold fx-text")
+
                     ui.button(
                         "Activar todos",
                         icon="check_box",
@@ -1644,7 +1714,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     ).props("flat dense size=sm color=grey no-caps").classes("font-bold")
 
             attach_state = {
-                "df_maestro": obtener_vendedor_departamento(),
+                "df_maestro": obtener_maestro_vendedores_activos_archivo(),
                 "dpts_vendedor": obtener_departamentos_vendedor(),
                 "reglas": obtener_reglas_attach(),
                 "filas_cache": [],
@@ -1655,7 +1725,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             widgets_dpt = {}
 
             with ui.card().classes("w-full fx-card p-4 gap-3"):
-                ui.label("Filtro por Departamento y Trabajadores:").classes(
+                ui.label("Filtro por Departamento y Trabajadores del archivo:").classes(
                     "text-xs font-bold fx-muted uppercase tracking-wide"
                 )
                 contenedor_filtros_attach = ui.element("div").classes(
@@ -1688,6 +1758,16 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 if not cache:
                     tabla_attach.rows = []
                     tabla_attach.update()
+                    lbl_tot_sp.text = "0 / 0 (0,0%)"
+                    actualizar_color_attach_kpi(lbl_tot_sp, 0.0, 80.0, 60.0)
+                    lbl_tot_tb.text = "0 / 0 (0,0%)"
+                    actualizar_color_attach_kpi(lbl_tot_tb, 0.0, 60.0, 40.0)
+                    lbl_tot_sw.text = "0 / 0 (0,0%)"
+                    actualizar_color_attach_kpi(lbl_tot_sw, 0.0, 60.0, 40.0)
+                    lbl_tot_ar.text = "0 / 0 (0,0%)"
+                    actualizar_color_attach_kpi(lbl_tot_ar, 0.0, 60.0, 40.0)
+                    lbl_tot_mc.text = "0 / 0 (0,0%)"
+                    actualizar_color_attach_kpi(lbl_tot_mc, 0.0, 60.0, 40.0)
                     return
 
                 texto = str(buscador_vendedor.value or "").strip().lower()
@@ -1729,10 +1809,19 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 mc_pct = (mc_uds / mc_base * 100.0) if mc_base > 0 else 0.0
 
                 lbl_tot_sp.text = f"{sp_uds} / {sp_pro} ({formatear_pct(sp_pct)})"
+                actualizar_color_attach_kpi(lbl_tot_sp, sp_pct, 80.0, 60.0)
+
                 lbl_tot_tb.text = f"{tb_uds} / {tb_pro} ({formatear_pct(tb_pct)})"
+                actualizar_color_attach_kpi(lbl_tot_tb, tb_pct, 60.0, 40.0)
+
                 lbl_tot_sw.text = f"{sw_uds} / {sw_pro} ({formatear_pct(sw_pct)})"
+                actualizar_color_attach_kpi(lbl_tot_sw, sw_pct, 60.0, 40.0)
+
                 lbl_tot_ar.text = f"{ar_uds} / {ar_srv} ({formatear_pct(ar_pct)})"
+                actualizar_color_attach_kpi(lbl_tot_ar, ar_pct, 60.0, 40.0)
+
                 lbl_tot_mc.text = f"{mc_base} / {mc_uds} ({formatear_pct(mc_pct)})"
+                actualizar_color_attach_kpi(lbl_tot_mc, mc_pct, 60.0, 40.0)
 
             def al_cambiar_check_vendedor(dpt: str):
                 if attach_state["sincronizando_checks"]:
@@ -1744,19 +1833,6 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 if attach_state["sincronizando_checks"]:
                     return
                 marcado = valor is not False
-                attach_state["sincronizando_checks"] = True
-                try:
-                    widgets_dpt[dpt].value = marcado
-                    for uid in attach_state["uids_por_dpt"].get(dpt, []):
-                        attach_state["checks_vend"][uid].value = marcado
-                finally:
-                    attach_state["sincronizando_checks"] = False
-                refrescar_tabla_attach()
-
-
-                if attach_state["sincronizando_checks"]:
-                    return
-                marcado = bool(valor)
                 attach_state["sincronizando_checks"] = True
                 try:
                     widgets_dpt[dpt].value = marcado
@@ -1785,13 +1861,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 df_m = attach_state["df_maestro"]
                 if df_m.empty:
-                    btn_gestionar_vend.text = "Gestionar vendedores"
+                    attach_state["filas_cache"] = []
+                    with contenedor_filtros_attach:
+                        ui.label("Carga un archivo BO en Inicio para detectar los vendedores del periodo.").classes(
+                            "text-xs fx-muted col-span-full"
+                        )
                     return
-
-                otros_cnt = int((df_m["departamento"] == "OTROS").sum())
-                btn_gestionar_vend.text = (
-                    f"Gestionar vendedores ({otros_cnt} en OTROS)" if otros_cnt > 0 else "Gestionar vendedores"
-                )
 
                 with contenedor_filtros_attach:
                     for dpt, grp_dpt in df_m.groupby("departamento", sort=False):
@@ -1814,7 +1889,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                             ).classes("w-full"):
                                 with ui.column().classes("w-full gap-0.5 pl-1 pr-1 py-1 max-h-48 overflow-y-auto overflow-x-hidden"):
                                     for _, vend in grp_dpt.iterrows():
-                                        uid = f"{dpt_str}_{int(vend['idSAP'])}"
+                                        uid = str(int(vend["idSAP"]))
                                         uids_dpt.append(uid)
                                         chk_v = ui.checkbox(
                                             f"{vend['nombreVendedor']} ({int(vend['idSAP'])})",
@@ -1829,47 +1904,93 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
             reconstruir_filtros_attach()
 
-            with ui.card().classes("w-full fx-card mm-kpi-card px-5 py-3"):
-                with ui.row().classes("w-full grid grid-cols-2 md:grid-cols-5 gap-3 text-center"):
-                    with ui.column().classes("items-center gap-0"):
-                        ui.label("Total Smartphone (Uds/PRO)").classes("text-xs fx-muted font-bold")
-                        lbl_tot_sp = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-pos")
-                    with ui.column().classes("items-center gap-0"):
-                        ui.label("Total Tablet (Uds/PRO)").classes("text-xs fx-muted font-bold")
-                        lbl_tot_tb = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-pos")
-                    with ui.column().classes("items-center gap-0"):
-                        ui.label("Total Smartwatch (Uds/PRO)").classes("text-xs fx-muted font-bold")
-                        lbl_tot_sw = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-pos")
-                    with ui.column().classes("items-center gap-0"):
-                        ui.label("Total Arranques (PC/ARR)").classes("text-xs fx-muted font-bold")
-                        lbl_tot_ar = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-pos")
-                    with ui.column().classes("items-center gap-0"):
-                        ui.label("Total McAfee (Base/McA)").classes("text-xs fx-muted font-bold")
-                        lbl_tot_mc = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-pos")
+            # Configuración inicial de bloques visibles (siempre igual en cada sesión)
+            modulos_attach_visibles = {
+                "SP": True,
+                "TB": True,
+                "SW": True,
+                "AR": True,
+                "MC": False,
+            }
 
-            cols_attach = [
-                {"name": "departamento", "label": "Dpt.", "field": "departamento", "sortable": True, "align": "left"},
+            with ui.card().classes("w-full fx-card mm-kpi-card px-5 py-3"):
+                with ui.row().classes("w-full flex-wrap justify-around gap-4 text-center"):
+                    with ui.column().classes("items-center gap-0") as box_tot_sp:
+                        ui.label("Total Smartphone (Uds/PRO)").classes("text-xs fx-muted font-bold")
+                        lbl_tot_sp = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-neg")
+                    with ui.column().classes("items-center gap-0") as box_tot_tb:
+                        ui.label("Total Tablet (Uds/PRO)").classes("text-xs fx-muted font-bold")
+                        lbl_tot_tb = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-neg")
+                    with ui.column().classes("items-center gap-0") as box_tot_sw:
+                        ui.label("Total Smartwatch (Uds/PRO)").classes("text-xs fx-muted font-bold")
+                        lbl_tot_sw = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-neg")
+                    with ui.column().classes("items-center gap-0") as box_tot_ar:
+                        ui.label("Total Arranques (PC/ARR)").classes("text-xs fx-muted font-bold")
+                        lbl_tot_ar = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-neg")
+                    with ui.column().classes("items-center gap-0") as box_tot_mc:
+                        ui.label("Total McAfee (Base/McA)").classes("text-xs fx-muted font-bold")
+                        lbl_tot_mc = ui.label("0 / 0 (0,0%)").classes("text-sm font-bold fx-neg")
+                    box_tot_mc.visible = False
+
+            cols_base_attach = [
+                {"name": "departamento", "label": "Departamento", "field": "departamento", "sortable": True, "align": "left"},
                 {"name": "idSAP", "label": "SAP", "field": "idSAP", "sortable": True, "align": "left"},
                 {"name": "nombreVendedor", "label": "Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
-                {"name": "sp_uds", "label": "SP Uds", "field": "sp_uds", "sortable": True, "align": "right"},
-                {"name": "sp_pro", "label": "SP PRO", "field": "sp_pro", "sortable": True, "align": "right"},
-                {"name": "sp_pct", "label": "SP %", "field": "sp_pct", "sortable": True, "align": "right"},
-                {"name": "tb_uds", "label": "TB Uds", "field": "tb_uds", "sortable": True, "align": "right"},
-                {"name": "tb_pro", "label": "TB PRO", "field": "tb_pro", "sortable": True, "align": "right"},
-                {"name": "tb_pct", "label": "TB %", "field": "tb_pct", "sortable": True, "align": "right"},
-                {"name": "sw_uds", "label": "SW Uds", "field": "sw_uds", "sortable": True, "align": "right"},
-                {"name": "sw_pro", "label": "SW PRO", "field": "sw_pro", "sortable": True, "align": "right"},
-                {"name": "sw_pct", "label": "SW %", "field": "sw_pct", "sortable": True, "align": "right"},
-                {"name": "ar_uds", "label": "PC Uds", "field": "ar_uds", "sortable": True, "align": "right"},
-                {"name": "ar_srv", "label": "ARR", "field": "ar_srv", "sortable": True, "align": "right"},
-                {"name": "ar_pct", "label": "ARR %", "field": "ar_pct", "sortable": True, "align": "right"},
-                {"name": "mc_base", "label": "Base McA", "field": "mc_base", "sortable": True, "align": "right"},
-                {"name": "mc_uds", "label": "McAfee", "field": "mc_uds", "sortable": True, "align": "right"},
-                {"name": "mc_pct", "label": "McA %", "field": "mc_pct", "sortable": True, "align": "right"},
             ]
 
+            cols_por_modulo = {
+                "SP": [
+                    {"name": "sp_uds", "label": "Venta smartphone", "field": "sp_uds", "sortable": True, "align": "right"},
+                    {"name": "sp_pro", "label": "Venta protectores", "field": "sp_pro", "sortable": True, "align": "right"},
+                    {"name": "sp_pct", "label": "% Attach", "field": "sp_pct", "sortable": True, "align": "right"},
+                ],
+                "TB": [
+                    {"name": "tb_uds", "label": "Venta tablet", "field": "tb_uds", "sortable": True, "align": "right"},
+                    {"name": "tb_pro", "label": "Venta protectores", "field": "tb_pro", "sortable": True, "align": "right"},
+                    {"name": "tb_pct", "label": "% Attach", "field": "tb_pct", "sortable": True, "align": "right"},
+                ],
+                "SW": [
+                    {"name": "sw_uds", "label": "Venta smartwatch", "field": "sw_uds", "sortable": True, "align": "right"},
+                    {"name": "sw_pro", "label": "Venta protectores", "field": "sw_pro", "sortable": True, "align": "right"},
+                    {"name": "sw_pct", "label": "% Attach", "field": "sw_pct", "sortable": True, "align": "right"},
+                ],
+                "AR": [
+                    {"name": "ar_uds", "label": "Venta PC", "field": "ar_uds", "sortable": True, "align": "right"},
+                    {"name": "ar_srv", "label": "Venta arranques", "field": "ar_srv", "sortable": True, "align": "right"},
+                    {"name": "ar_pct", "label": "Venta %", "field": "ar_pct", "sortable": True, "align": "right"},
+                ],
+                "MC": [
+                    {"name": "mc_base", "label": "Base McAfee", "field": "mc_base", "sortable": True, "align": "right"},
+                    {"name": "mc_uds", "label": "Venta McAfee", "field": "mc_uds", "sortable": True, "align": "right"},
+                    {"name": "mc_pct", "label": "% McAfee", "field": "mc_pct", "sortable": True, "align": "right"},
+                ],
+            }
+
+            cajas_totales_modulo = {
+                "SP": box_tot_sp,
+                "TB": box_tot_tb,
+                "SW": box_tot_sw,
+                "AR": box_tot_ar,
+                "MC": box_tot_mc,
+            }
+
+            def construir_columnas_attach() -> list[dict]:
+                cols = list(cols_base_attach)
+                for mod in ("SP", "TB", "SW", "AR", "MC"):
+                    if modulos_attach_visibles.get(mod, False):
+                        cols.extend(cols_por_modulo[mod])
+                return cols
+
+            def alternar_modulo_attach(modulo: str, visible: bool):
+                modulos_attach_visibles[modulo] = visible
+                cajas_totales_modulo[modulo].visible = visible
+                activos = sum(1 for v in modulos_attach_visibles.values() if v)
+                btn_modulos_attach.text = f"Cálculos visibles ({activos}/{len(modulos_attach_visibles)})"
+                tabla_attach.columns = construir_columnas_attach()
+                tabla_attach.update()
+
             tabla_attach = ui.table(
-                columns=cols_attach,
+                columns=construir_columnas_attach(),
                 rows=[],
                 row_key="row_uid",
                 pagination=30,
@@ -1884,11 +2005,19 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 '<q-td key="idSAP" :props="props"><span class="inline-block px-2 py-0.5 rounded-full fx-badge-info font-bold text-xs">{{ props.row.idSAP }}</span></q-td>',
             )
 
-            for col_pct in ("sp_pct", "tb_pct", "sw_pct", "ar_pct", "mc_pct"):
+            # Umbrales diferenciados: Smartphones (80% / 60%) vs Tablets, Smartwatch, Arranques y McAfee (60% / 40%)
+            umbrales_por_col_pct = {
+                "sp_pct": (80, 60),
+                "tb_pct": (60, 40),
+                "sw_pct": (60, 40),
+                "ar_pct": (60, 40),
+                "mc_pct": (60, 40),
+            }
+            for col_pct, (u_verde, u_amarillo) in umbrales_por_col_pct.items():
                 tabla_attach.add_slot(
                     f"body-cell-{col_pct}",
                     f"""
-                    <q-td key="{col_pct}" :props="props" :class="['text-right font-bold', props.row.{col_pct} >= 50 ? 'fx-pos' : (props.row.{col_pct} > 0 ? 'fx-warn' : 'fx-muted')]">
+                    <q-td key="{col_pct}" :props="props" :class="['text-right font-bold', props.row.{col_pct} >= {u_verde} ? 'fx-pos' : (props.row.{col_pct} >= {u_amarillo} ? 'fx-warn' : 'fx-neg')]">
                         {{{{ props.row.{col_pct}_txt }}}}
                     </q-td>
                     """,
@@ -1910,12 +2039,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             df_l.loc[df_l["idVendedor"] == id_sap, "nombreVendedor"] = nombre_limpio
             _recalcular_df_fecha()
 
-        attach_state["df_maestro"] = obtener_vendedor_departamento()
+        attach_state["df_maestro"] = obtener_maestro_vendedores_activos_archivo()
         attach_state["dpts_vendedor"] = obtener_departamentos_vendedor()
         reconstruir_filtros_attach()
         actualizar_vista_vendedores()
         with client:
-            ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) guardado en {departamento}", type="positive")
+            ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) asignado a {departamento}", type="positive")
         refrescar_gestion_vendedores_ui()
 
     def alternar_lista_otros_vendedores():
@@ -1923,10 +2052,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         refrescar_gestion_vendedores_ui()
 
     def refrescar_gestion_vendedores_ui():
-        df_m = attach_state["df_maestro"]
+        df_m = obtener_vendedor_departamento()
         dpts_disponibles = attach_state["dpts_vendedor"]
         in_vend_dpt.options = dpts_disponibles
         in_vend_dpt.update()
+        sel_edit_dpt.options = dpts_disponibles
+        sel_edit_dpt.update()
 
         contenedor_vend_otros.clear()
         with contenedor_vend_otros:
@@ -1972,7 +2103,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
         if not df_m.empty:
             df_tabla = df_m.copy()
-            df_tabla["row_uid"] = df_tabla["departamento"].astype(str) + "_" + df_tabla["idSAP"].astype(str)
+            df_tabla["row_uid"] = df_tabla["idSAP"].astype(str)
             tabla_maestro_vend.rows = df_tabla.to_dict("records")
         else:
             tabla_maestro_vend.rows = []
@@ -1990,6 +2121,47 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         )
         in_vend_sap.value = None
         in_vend_nom.value = ""
+
+    # Diálogo de edición rápida de vendedor
+    vendedor_en_edicion = {"idSAP": 0}
+
+    with ui.dialog() as dialog_editar_vend, ui.card().classes("w-full max-w-md fx-card p-6 gap-4"):
+        lbl_edit_titulo = ui.label("Editar vendedor").classes("text-lg font-bold fx-text")
+        in_edit_nom = ui.input("Nombre Vendedor").props("outlined dense").classes("w-full mm-input")
+        sel_edit_dpt = (
+            ui.select(attach_state["dpts_vendedor"], label="Departamento")
+            .props("outlined dense")
+            .classes("w-full mm-input")
+        )
+        chk_edit_activo = ui.checkbox("Activo por defecto", value=True).props("dense color=primary").classes("fx-text")
+
+        def confirmar_edicion_vendedor():
+            if not sel_edit_dpt.value or not str(in_edit_nom.value or "").strip():
+                ui.notify("Completa el nombre y el departamento", type="warning")
+                return
+            guardar_y_actualizar_vendedor(
+                vendedor_en_edicion["idSAP"],
+                str(in_edit_nom.value),
+                str(sel_edit_dpt.value),
+                1 if chk_edit_activo.value else 0,
+            )
+            dialog_editar_vend.close()
+
+        with ui.row().classes("w-full justify-end gap-2 pt-2"):
+            ui.button("Cancelar", on_click=dialog_editar_vend.close).props("flat no-caps").classes("mm-btn-outline px-4")
+            ui.button("Guardar cambios", icon="save", on_click=confirmar_edicion_vendedor).props(
+                "unelevated color=primary no-caps"
+            ).classes("mm-btn-solid px-4")
+
+    def abrir_dialogo_edicion_vendedor(row_data: dict):
+        sap = int(row_data["idSAP"])
+        vendedor_en_edicion["idSAP"] = sap
+        lbl_edit_titulo.text = f"Editar vendedor · SAP {sap}"
+        in_edit_nom.value = str(row_data.get("nombreVendedor", ""))
+        sel_edit_dpt.options = attach_state["dpts_vendedor"]
+        sel_edit_dpt.value = str(row_data.get("departamento", "OTROS"))
+        chk_edit_activo.value = bool(int(row_data.get("activo", 1)) == 1)
+        dialog_editar_vend.open()
 
     with ui.tab_panel(tab_gestion_vend).classes("p-0"):
         with contenedor_tab():
@@ -2029,6 +2201,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 {"name": "idSAP", "label": "Código SAP", "field": "idSAP", "sortable": True, "align": "left"},
                 {"name": "nombreVendedor", "label": "Nombre Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
                 {"name": "activo", "label": "Activo", "field": "activo", "sortable": True, "align": "center"},
+                {"name": "acciones", "label": "Acciones", "field": "acciones", "align": "center", "style": "width: 110px"},
             ]
             tabla_maestro_vend = ui.table(
                 columns=cols_maestro_vend,
@@ -2036,6 +2209,8 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 row_key="row_uid",
                 pagination=20,
             ).classes("w-full")
+
+            tabla_maestro_vend.on("editar_vend", lambda e: abrir_dialogo_edicion_vendedor(e.args))
 
             tabla_maestro_vend.add_slot(
                 "body-cell-departamento",
@@ -2048,6 +2223,24 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             tabla_maestro_vend.add_slot(
                 "body-cell-activo",
                 '<q-td key="activo" :props="props" class="text-center"><span :class="props.row.activo ? \'fx-pos font-bold\' : \'fx-muted\'">{{ props.row.activo ? "Sí" : "No" }}</span></q-td>',
+            )
+            tabla_maestro_vend.add_slot(
+                "body-cell-acciones",
+                """
+                <q-td key="acciones" :props="props" class="text-center">
+                    <q-btn
+                        size="sm"
+                        flat
+                        dense
+                        no-caps
+                        icon="edit"
+                        label="Editar"
+                        style="color: var(--fx-accent)"
+                        class="font-bold px-2"
+                        @click.stop="$parent.$emit('editar_vend', props.row)"
+                    />
+                </q-td>
+                """,
             )
 
     # PESTAÑA 3C: GESTIÓN DE DEPARTAMENTOS
