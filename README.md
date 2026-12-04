@@ -70,6 +70,28 @@ Aplicación de escritorio en Python y NiceGUI para procesar exportaciones de Bus
 
    __Si hubiesen cambios en maestro_ventas.db, hacer copia del archivo (si esta ignorada en .gitignore)__
 
+
+   __How to git (cmd)__
+
+git add .  "O" git add 'archivo_editado.py'			--> Actualizo los archivos modificados "O" el archivo modificado
+git commit -m "nombre_commit" 					 
+git push							--> Sube y actualiza el repo
+git pull							--> Descargar las novedades
+git merge							--> Mezcla las versiones de los archivos en el repo y en local
+git tag -a v1.1 -m "Versión con cálculo de Attach optimizado"	--> Etiqueta una versión y la crea
+git tag								--> Muestra las versiones
+git tag -d vx.x							--> Elimina la etiqueta
+git push origin --delete vx.x					--> Elimina la etiqueta en remoto
+
+
+
+1- git checkout main						--> Cambia a la rama principal (main)
+2- git add . // git add "archivo_editado.py"			--> Petición de subir todos los archivos (.) o uno
+3- git commit -m  "nombre_version"				--> Crea un snapshot
+4- git push origin main						--> Subes el cambio a main
+5- git tag -a vx.x -m "versión"					--> Creas una etiqueta a esa versión, como un guardado	
+6- git push origin vx.x						--> Subes la version				
+
    
 ##Para desbloquear de golpe en un PC nuevo
 Get-ChildItem -Path "C:\Ruta\A\AnalizadorBO" -Recurse | Unblock-File
