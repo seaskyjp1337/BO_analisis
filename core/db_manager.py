@@ -38,6 +38,15 @@ def inicializar_bd():
             """
         )
 
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS maestro_dpt (
+                dpt INTEGER PRIMARY KEY,
+                nombre_dpt TEXT NOT NULL
+            )
+            """
+        )
+
         row = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='articulo'"
         ).fetchone()
@@ -82,6 +91,15 @@ def inicializar_bd():
 
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS departamentos_vendedor (
+                nombre TEXT PRIMARY KEY,
+                orden INTEGER NOT NULL DEFAULT 100
+            )
+            """
+        )
+
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS vendedor_departamento (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 idSAP INTEGER NOT NULL,
@@ -93,6 +111,35 @@ def inicializar_bd():
         )
 
         cur = conn.cursor()
+
+        # Sincroniza departamentos existentes de catalogo_fdp hacia maestro_dpt
+        cur.execute(
+            """
+            INSERT OR IGNORE INTO maestro_dpt (dpt, nombre_dpt)
+            SELECT DISTINCT dpt, nombre_dpt FROM catalogo_fdp WHERE dpt IS NOT NULL
+            """
+        )
+
+        # Asegura los departamentos base de vendedores
+        dpts_vend_base = [
+            ("TELEFONIA", 1),
+            ("OPERADORES", 2),
+            ("INFORMATICA", 3),
+            ("INNOVATION", 4),
+        ]
+        cur.executemany(
+            "INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden) VALUES (?, ?)",
+            dpts_vend_base,
+        )
+        cur.execute(
+            """
+            INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden)
+            SELECT DISTINCT departamento, 50
+            FROM vendedor_departamento
+            WHERE departamento IS NOT NULL AND departamento != 'OTROS'
+            """
+        )
+
         cur.execute("SELECT COUNT(*) FROM config_attach_familias")
         if cur.fetchone()[0] == 0:
             reglas_iniciales = [
@@ -241,7 +288,6 @@ def inicializar_bd():
                 vendedores_iniciales,
             )
 
-            # Sincroniza nombres reales en la tabla vendedor para que Análisis BO/Tickets los muestre también
             cur.executemany(
                 """
                 INSERT INTO vendedor (idVendedor, nombreVendedor)
@@ -263,8 +309,59 @@ def obtener_catalogo() -> pd.DataFrame:
 
 def obtener_departamentos() -> list[dict]:
     with _conectar() as conn:
-        df = pd.read_sql("SELECT DISTINCT dpt, nombre_dpt FROM catalogo_fdp ORDER BY dpt", conn)
+        df = pd.read_sql(
+            """
+            SELECT dpt, nombre_dpt FROM maestro_dpt
+            UNION
+            SELECT DISTINCT dpt, nombre_dpt FROM catalogo_fdp WHERE dpt IS NOT NULL
+            ORDER BY dpt
+            """,
+            conn,
+        )
+        df = df.drop_duplicates(subset=["dpt"], keep="first")
         return df.to_dict("records")
+
+
+def guardar_departamento_catalogo(dpt: int, nombre_dpt: str) -> None:
+    """Crea o actualiza un departamento numérico (DPT) para el catálogo de FDPs."""
+    dpt_int = int(dpt)
+    nom_limpio = nombre_dpt.strip().upper()
+    with _conectar() as conn:
+        conn.execute(
+            """
+            INSERT INTO maestro_dpt (dpt, nombre_dpt)
+            VALUES (?, ?)
+            ON CONFLICT(dpt) DO UPDATE SET
+                nombre_dpt = excluded.nombre_dpt
+            """,
+            (dpt_int, nom_limpio),
+        )
+        conn.execute(
+            "UPDATE catalogo_fdp SET nombre_dpt = ? WHERE dpt = ?",
+            (nom_limpio, dpt_int),
+        )
+
+
+def obtener_departamentos_vendedor() -> list[str]:
+    """Devuelve la lista ordenada de departamentos disponibles para vendedores."""
+    with _conectar() as conn:
+        rows = conn.execute(
+            "SELECT nombre FROM departamentos_vendedor ORDER BY orden ASC, nombre ASC"
+        ).fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def guardar_departamento_vendedor(nombre_departamento: str) -> str:
+    """Añade un nuevo departamento de vendedor (Attach) si no existe y devuelve su nombre normalizado."""
+    nom = nombre_departamento.strip().upper()
+    if not nom:
+        return ""
+    with _conectar() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden) VALUES (?, 50)",
+            (nom,),
+        )
+    return nom
 
 
 def obtener_vendedores() -> pd.DataFrame:
@@ -277,6 +374,15 @@ def obtener_vendedores() -> pd.DataFrame:
 
 def guardar_fdp_en_catalogo(fdp: int, nombre_fdp: str, dpt: int, nombre_dpt: str):
     with _conectar() as conn:
+        conn.execute(
+            """
+            INSERT INTO maestro_dpt (dpt, nombre_dpt)
+            VALUES (?, ?)
+            ON CONFLICT(dpt) DO UPDATE SET
+                nombre_dpt = excluded.nombre_dpt
+            """,
+            (dpt, nombre_dpt.strip()),
+        )
         conn.execute(
             """
             INSERT INTO catalogo_fdp (fdp, nombre_fdp, dpt, nombre_dpt)
@@ -334,6 +440,59 @@ def registrar_vendedores_nuevos(ids_vendedor: list[int]):
             )
 
 
+def guardar_vendedor_departamento(id_sap: int, nombre_vendedor: str, departamento: str, activo: int = 1) -> None:
+    """Inserta o actualiza un vendedor y su departamento asignado en la base de datos."""
+    sap = int(id_sap)
+    nombre_limpio = nombre_vendedor.strip()
+    dpt_limpio = departamento.strip().upper()
+    activo_int = int(activo)
+
+    with _conectar() as conn:
+        cur = conn.cursor()
+
+        if dpt_limpio != "OTROS":
+            cur.execute(
+                "INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden) VALUES (?, 50)",
+                (dpt_limpio,),
+            )
+            cur.execute(
+                "DELETE FROM vendedor_departamento WHERE idSAP = ? AND departamento = 'OTROS'",
+                (sap,),
+            )
+
+        cur.execute(
+            """
+            UPDATE vendedor_departamento
+            SET nombreVendedor = ?, activo = ?
+            WHERE idSAP = ? AND departamento = ?
+            """,
+            (nombre_limpio, activo_int, sap, dpt_limpio),
+        )
+
+        if cur.rowcount == 0:
+            cur.execute(
+                """
+                INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
+                VALUES (?, ?, ?, ?)
+                """,
+                (sap, nombre_limpio, dpt_limpio, activo_int),
+            )
+
+        cur.execute(
+            "UPDATE vendedor_departamento SET nombreVendedor = ? WHERE idSAP = ?",
+            (nombre_limpio, sap),
+        )
+        cur.execute(
+            """
+            INSERT INTO vendedor (idVendedor, nombreVendedor)
+            VALUES (?, ?)
+            ON CONFLICT(idVendedor) DO UPDATE SET
+                nombreVendedor = excluded.nombreVendedor
+            """,
+            (sap, nombre_limpio),
+        )
+
+
 def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
     """Inserta o actualiza en lote los artículos (idArticulo, nombreArticulo, fdp) cuya FDP exista en catalogo_fdp."""
     if not articulos:
@@ -360,27 +519,23 @@ def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
             )
 
 
-def obtener_vendedores_departamentos() -> pd.DataFrame:
+def obtener_vendedor_departamento() -> pd.DataFrame:
     """Devuelve el maestro de vendedores por departamento desde vendedor_departamento."""
     with _conectar() as conn:
         return pd.read_sql(
             """
-            SELECT id, idSAP, nombreVendedor, departamento, activo
-            FROM vendedor_departamento
+            SELECT vd.id, vd.idSAP, vd.nombreVendedor, vd.departamento, vd.activo
+            FROM vendedor_departamento vd
+            LEFT JOIN departamentos_vendedor dv ON vd.departamento = dv.nombre
             ORDER BY
-                CASE departamento
-                    WHEN 'TELEFONIA' THEN 1
-                    WHEN 'OPERADORES' THEN 2
-                    WHEN 'INFORMATICA' THEN 3
-                    WHEN 'INNOVATION' THEN 4
-                    ELSE 5
-                END,
-                nombreVendedor ASC
+                CASE WHEN vd.departamento = 'OTROS' THEN 999 ELSE COALESCE(dv.orden, 50) END ASC,
+                vd.departamento ASC,
+                vd.nombreVendedor ASC
             """,
             conn,
         )
 
-
+        
 def obtener_reglas_attach() -> dict[tuple[str, str], set[int]]:
     """Devuelve {(kpi, tipo): {product_group_id, ...}} desde SQLite."""
     with _conectar() as conn:

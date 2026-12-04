@@ -9,12 +9,16 @@ from nicegui import app, events, run, ui
 from core.bo_processor import procesar_bo
 from core.db_manager import (
     guardar_articulos_lote,
+    guardar_departamento_catalogo,
+    guardar_departamento_vendedor,
     guardar_fdp_en_catalogo,
+    guardar_vendedor_departamento,
     inicializar_bd,
     obtener_catalogo,
     obtener_departamentos,
+    obtener_departamentos_vendedor,
     obtener_reglas_attach,
-    obtener_vendedores_departamentos,
+    obtener_vendedor_departamento,
 )
 
 logger = logging.getLogger(__name__)
@@ -47,6 +51,11 @@ estado = {
     "mostrar_tabla_vendedores": False,
     "ticket_activo": None,
     "tab_ticket_visible": False,
+    "gestion_vend_abierta": False,
+    "tab_gestion_vend_visible": False,
+    "gestion_dpt_abierta": False,
+    "tab_gestion_dpt_visible": False,
+    "otros_vend_expandido": True,
 }
 
 # --- 1. FORMATEO Y HELPERS DE DATOS ---
@@ -531,6 +540,49 @@ def _establecer_visibilidad_tab_ticket(visible: bool):
     else:
         tab_ticket.classes(add="tab-ticket-oculta")
 
+def _establecer_visibilidad_tab_gestion_vend(visible: bool):
+    if estado["tab_gestion_vend_visible"] == visible:
+        return
+    estado["tab_gestion_vend_visible"] = visible
+    if visible:
+        tab_gestion_vend.classes(remove="tab-gestion-oculta")
+    else:
+        tab_gestion_vend.classes(add="tab-gestion-oculta")
+
+def _establecer_visibilidad_tab_gestion_dpt(visible: bool):
+    if estado["tab_gestion_dpt_visible"] == visible:
+        return
+    estado["tab_gestion_dpt_visible"] = visible
+    if visible:
+        tab_gestion_dpt.classes(remove="tab-dpt-oculta")
+    else:
+        tab_gestion_dpt.classes(add="tab-dpt-oculta")
+
+def abrir_gestion_vendedores():
+    estado["gestion_vend_abierta"] = True
+    refrescar_gestion_vendedores_ui()
+    _establecer_visibilidad_tab_gestion_vend(True)
+    tabs.set_value(tab_gestion_vend)
+
+def cerrar_gestion_vendedores():
+    estado["gestion_vend_abierta"] = False
+    _establecer_visibilidad_tab_gestion_vend(False)
+    tabs.set_value(tab_vendedor)
+
+def abrir_gestion_departamentos():
+    estado["gestion_dpt_abierta"] = True
+    refrescar_gestion_departamentos_ui()
+    _establecer_visibilidad_tab_gestion_dpt(True)
+    tabs.set_value(tab_gestion_dpt)
+
+def cerrar_gestion_departamentos():
+    estado["gestion_dpt_abierta"] = False
+    _establecer_visibilidad_tab_gestion_dpt(False)
+    if estado["gestion_vend_abierta"]:
+        tabs.set_value(tab_gestion_vend)
+    else:
+        tabs.set_value(tab_vendedor)
+
 def limpiar_detalle_ticket():
     estado["ticket_activo"] = None
     lbl_ticket_id.text = "Selecciona un ticket desde Análisis Vendedor"
@@ -587,10 +639,33 @@ def abrir_detalle_ticket(ticket_id: str):
 
 def al_cambiar_pestana(e=None):
     actual = e.value if e is not None else tabs.value
-    visible = (estado["ticket_activo"] is not None) or (
-        actual in (tab_vendedor, tab_ticket, "Análisis Vendedor", "Detalle Ticket")
+    en_inicio = actual in (tab_inicio, "Inicio")
+    btn_scroll_top.visible = not en_inicio
+
+    en_bloque_vendedores = actual in (
+        tab_vendedor,
+        tab_ticket,
+        tab_gestion_vend,
+        tab_gestion_dpt,
+        "Análisis Vendedor",
+        "Detalle Ticket",
+        "Gestión Vendedores",
+        "Gestión Departamentos",
     )
-    _establecer_visibilidad_tab_ticket(visible)
+    visible_ticket = (estado["ticket_activo"] is not None) or en_bloque_vendedores
+    _establecer_visibilidad_tab_ticket(visible_ticket)
+
+    visible_gestion_vend = estado["gestion_vend_abierta"] or en_bloque_vendedores
+    _establecer_visibilidad_tab_gestion_vend(visible_gestion_vend)
+
+    visible_gestion_dpt = estado["gestion_dpt_abierta"] or en_bloque_vendedores
+    _establecer_visibilidad_tab_gestion_dpt(visible_gestion_dpt)
+
+    if actual in (tab_gestion_vend, "Gestión Vendedores"):
+        refrescar_gestion_vendedores_ui()
+
+    if actual in (tab_gestion_dpt, "Gestión Departamentos"):
+        refrescar_gestion_departamentos_ui()
 
     if actual in (tab_catalogo, "Lista FDPs") and not estado["catalogo_cargado"]:
         tabla_cat.rows = obtener_catalogo().to_dict("records")
@@ -606,6 +681,14 @@ def al_escribir_dpt(e):
     else:
         sel_dpt.value = "TODOS"
     actualizar_vista()
+
+def sincronizar_selectores_dpt_catalogo():
+    """Actualiza el diccionario global opciones_dpt y los selectores de Lista FDPs."""
+    opciones_dpt.clear()
+    opciones_dpt.update({d["dpt"]: f"{d['dpt']} - {d['nombre_dpt']}" for d in obtener_departamentos()})
+    in_dpt.options = opciones_dpt
+    in_dpt.update()
+    refrescar_pendientes_ui()
 
 def guardar_y_reclasificar(fdp: int, nom_fdp: str, dpt: int):
     nom_dpt = opciones_dpt[dpt].split(" - ", 1)[1]
@@ -686,8 +769,9 @@ async def cargar_bo(e: events.UploadEventArguments):
     actualizar_opciones_dpt()
     inicializar_controles_fecha()
 
-    attach_state["df_maestro"] = obtener_vendedores_departamentos()
+    attach_state["df_maestro"] = obtener_vendedor_departamento()
     reconstruir_filtros_attach()
+    refrescar_gestion_vendedores_ui()
 
     lbl_archivo_activo.text = (
         f"Archivo activo: {e.file.name} ({rango_fechas} · {df_lineas['FDP'].nunique()} FDPs / {df_lineas['idArticulo'].nunique()} artículos)"
@@ -717,7 +801,7 @@ def alta_fdp():
 
 # --- 6. HELPERS DE UI Y ESTILOS ---
 def contenedor_tab(extra_classes: str = "") -> ui.column:
-    return ui.column().classes(f"w-full max-w-7xl mx-auto px-6 pb-8 pt-4 gap-5 {extra_classes}".strip())
+    return ui.column().classes(f"w-full max-w-7xl mx-auto px-6 pb-16 pt-4 gap-5 {extra_classes}".strip())
 
 def _tarjeta_kpi(
     titulo: str,
@@ -811,6 +895,7 @@ ui.add_head_html("""
     }
     html {
         scrollbar-gutter: stable;
+        scroll-behavior: smooth;
     }
     body, .q-app, .q-table, .q-field, .q-btn, .q-tab {
         font-family: 'Presto MM Text Pro', sans-serif !important;
@@ -911,12 +996,15 @@ ui.add_head_html("""
     .q-uploader__title { font-size: 0.9rem !important; line-height: 1.25 !important; }
     .q-uploader__subtitle { font-size: 0.75rem !important; color: var(--fx-muted) !important; margin-top: 2px !important; }
 
-    .pill-tabs, .pill-tabs .q-tabs__content { overflow: visible !important; }
+    .pill-tabs, .pill-tabs .q-tabs__content {
+        overflow: visible !important;
+        flex-wrap: nowrap !important;
+    }
     .pill-tabs .q-tab {
         border-radius: 9999px !important;
-        min-height: 38px !important;
-        padding: 0 15px !important;
-        margin: 0 2px !important;
+        min-height: 36px !important;
+        padding: 0 11px !important;
+        margin: 0 1px !important;
         overflow: hidden !important;
         max-width: 240px !important;
         opacity: 1 !important;
@@ -927,7 +1015,14 @@ ui.add_head_html("""
             opacity 0.18s ease,
             background-color 0.18s ease !important;
     }
-    .pill-tabs .q-tab.tab-ticket-oculta {
+    .pill-tabs .q-tab__label {
+        font-size: 0.76rem !important;
+        letter-spacing: 0.01em !important;
+        white-space: nowrap !important;
+    }
+    .pill-tabs .q-tab.tab-ticket-oculta,
+    .pill-tabs .q-tab.tab-gestion-oculta,
+    .pill-tabs .q-tab.tab-dpt-oculta {
         max-width: 0 !important;
         min-width: 0 !important;
         padding-left: 0 !important;
@@ -962,31 +1057,45 @@ def alternar_tema():
     btn_tema.props(f"icon={'light_mode' if modo_oscuro.value else 'dark_mode'}")
     btn_tema.tooltip("Cambiar a tema claro" if modo_oscuro.value else "Cambiar a tema oscuro")
 
-with ui.header().classes("bg-transparent px-6 pt-4 pb-2 shadow-none"):
+with ui.header().classes("bg-transparent px-4 pt-3 pb-2 shadow-none"):
     with ui.row().classes(
-        "w-full max-w-7xl mx-auto items-center justify-between rounded-full bg-gradient-to-r from-[#AF3029] via-[#942822] to-[#6C201C] border border-[#E8705F]/30 px-6 py-2.5 shadow-xl"
+        "w-full max-w-[1520px] mx-auto items-center justify-between no-wrap gap-3 rounded-full bg-gradient-to-r from-[#AF3029] via-[#942822] to-[#6C201C] border border-[#E8705F]/30 px-5 py-2 shadow-xl"
     ):
-        with ui.row().classes("items-center gap-4 no-wrap"):
+        with ui.row().classes("items-center gap-3 no-wrap shrink-0"):
             logo_path = ASSETS_DIR / "MM_logo_white.svg"
             if logo_path.exists():
-                ui.html(logo_path.read_text(encoding="utf-8")).classes("w-40 [&>svg]:w-full [&>svg]:h-auto block")
-            ui.separator().props("vertical color=white").classes("h-7 opacity-30")
-            ui.label("Análisis BO DPT × FDP").classes("text-xl md:text-2xl font-bold text-[#FFE1D5] tracking-tight")
+                ui.html(logo_path.read_text(encoding="utf-8")).classes("w-32 [&>svg]:w-full [&>svg]:h-auto block")
+            ui.separator().props("vertical color=white").classes("h-6 opacity-30")
+            ui.label("Análisis BO DPT × FDP").classes("text-base xl:text-xl font-bold text-[#FFE1D5] tracking-tight whitespace-nowrap")
 
-        with ui.row().classes("items-center gap-2 no-wrap"):
+        with ui.row().classes("items-center gap-1.5 no-wrap shrink-0"):
             with ui.tabs().classes("text-[#FFE1D5] pill-tabs") as tabs:
                 tab_inicio = ui.tab("Inicio", icon="home")
                 tab_analisis = ui.tab("Análisis BO", icon="analytics")
                 tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
+                tab_gestion_vend = ui.tab("Gestión Vendedores", icon="manage_accounts").classes("tab-gestion-oculta")
+                tab_gestion_dpt = ui.tab("Gestión Departamentos", icon="account_tree").classes("tab-dpt-oculta")
                 tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
                 tab_catalogo = ui.tab("Lista FDPs", icon="storage")
 
             btn_tema = (
                 ui.button(icon="light_mode", on_click=alternar_tema)
                 .props("flat round dense")
-                .classes("text-[#FFE1D5] bg-white/10 hover:bg-white/20 p-2 ml-1")
+                .classes("text-[#FFE1D5] bg-white/10 hover:bg-white/20 p-2 ml-1 shrink-0")
             )
             btn_tema.tooltip("Cambiar a tema claro")
+
+# --- BOTÓN FLOTANTE IR ARRIBA (VISIBLE EN TODAS LAS PESTAÑAS EXCEPTO INICIO) ---
+btn_scroll_top = (
+    ui.button(
+        icon="keyboard_arrow_up",
+        on_click=lambda: ui.run_javascript("window.scrollTo({top: 0, behavior: 'smooth'});"),
+    )
+    .props("fab color=primary")
+    .classes("fixed bottom-6 right-6 z-50 shadow-xl")
+)
+btn_scroll_top.tooltip("Ir al inicio de la página")
+btn_scroll_top.visible = False
 
 with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes("w-full bg-transparent"):
     # PESTAÑA 1: INICIO
@@ -1369,9 +1478,18 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
             # --- BLOQUE ATTACH POR DEPARTAMENTO Y VENDEDOR ---
             ui.separator().classes("my-1 opacity-20")
-            with ui.row().classes("w-full items-center justify-between"):
-                ui.label("Attach PRO / Arranques / McAfee por Vendedor").classes("text-lg font-bold fx-text")
-                with ui.row().classes("gap-2"):
+            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                ui.label("Attach protectores / Arranques / McAfee por Vendedor").classes("text-lg font-bold fx-text")
+                with ui.row().classes("items-center gap-2"):
+                    btn_gestionar_vend = (
+                        ui.button(
+                            "Gestionar Vendedores",
+                            icon="manage_accounts",
+                            on_click=abrir_gestion_vendedores,
+                        )
+                        .props("outline rounded dense size=sm color=primary no-caps")
+                        .classes("px-3 font-bold")
+                    )
                     ui.button(
                         "Activar todos",
                         icon="check_box",
@@ -1384,7 +1502,8 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     ).props("flat dense rounded size=sm color=grey")
 
             attach_state = {
-                "df_maestro": obtener_vendedores_departamentos(),
+                "df_maestro": obtener_vendedor_departamento(),
+                "dpts_vendedor": obtener_departamentos_vendedor(),
                 "reglas": obtener_reglas_attach(),
                 "filas_cache": [],
                 "checks_vend": {},
@@ -1394,7 +1513,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             widgets_dpt = {}
 
             with ui.card().classes("w-full fx-card rounded-2xl p-4 gap-3"):
-                ui.label("Filtro por Departamento y Trabajadores (casillas independientes y tri-estado):").classes(
+                ui.label("Filtro por Departamento y Trabajadores:").classes(
                     "text-xs font-bold fx-muted uppercase"
                 )
                 contenedor_filtros_attach = ui.element("div").classes(
@@ -1511,7 +1630,13 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                 df_m = attach_state["df_maestro"]
                 if df_m.empty:
+                    btn_gestionar_vend.text = "Gestionar Vendedores"
                     return
+
+                otros_cnt = int((df_m["departamento"] == "OTROS").sum())
+                btn_gestionar_vend.text = (
+                    f"Gestionar Vendedores ({otros_cnt} en OTROS)" if otros_cnt > 0 else "Gestionar Vendedores"
+                )
 
                 with contenedor_filtros_attach:
                     for dpt, grp_dpt in df_m.groupby("departamento", sort=False):
@@ -1616,6 +1741,272 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
             refrescar_tabla_attach()
 
+    # PESTAÑA 3B: GESTIÓN DE VENDEDORES
+    def guardar_y_actualizar_vendedor(id_sap: int, nombre: str, departamento: str, activo: int = 1):
+        nombre_limpio = str(nombre or "").strip()
+        if not nombre_limpio:
+            ui.notify("Indica el nombre del vendedor", type="warning")
+            return
+        guardar_vendedor_departamento(id_sap, nombre_limpio, departamento, activo)
+
+        df_l = estado["df_lineas"]
+        if not df_l.empty:
+            df_l.loc[df_l["idVendedor"] == id_sap, "nombreVendedor"] = nombre_limpio
+            _recalcular_df_fecha()
+
+        attach_state["df_maestro"] = obtener_vendedor_departamento()
+        attach_state["dpts_vendedor"] = obtener_departamentos_vendedor()
+        reconstruir_filtros_attach()
+        actualizar_vista_vendedores()
+        refrescar_gestion_vendedores_ui()
+        ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) guardado en {departamento}", type="positive")
+
+    def alternar_lista_otros_vendedores():
+        estado["otros_vend_expandido"] = not estado["otros_vend_expandido"]
+        refrescar_gestion_vendedores_ui()
+
+    def refrescar_gestion_vendedores_ui():
+        df_m = attach_state["df_maestro"]
+        dpts_disponibles = attach_state["dpts_vendedor"]
+        in_vend_dpt.options = dpts_disponibles
+        in_vend_dpt.update()
+
+        contenedor_vend_otros.clear()
+        with contenedor_vend_otros:
+            df_otros = df_m[df_m["departamento"] == "OTROS"] if not df_m.empty else pd.DataFrame()
+            if df_otros.empty:
+                ui.label("No hay vendedores pendientes en OTROS.").classes("text-sm fx-muted")
+            else:
+                expandido = estado["otros_vend_expandido"]
+                with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                    ui.label(f"Vendedores en OTROS pendientes de asignar departamento ({len(df_otros)}):").classes(
+                        "text-base font-semibold fx-warn"
+                    )
+                    ui.button(
+                        "Comprimir lista" if expandido else "Expandir lista",
+                        icon="expand_less" if expandido else "expand_more",
+                        on_click=alternar_lista_otros_vendedores,
+                    ).props("outline rounded dense size=sm color=amber no-caps").classes("px-3 font-bold")
+
+                if expandido:
+                    for _, row in df_otros.iterrows():
+                        sap_cod = int(row["idSAP"])
+                        vend_nom = str(row["nombreVendedor"])
+                        with ui.row().classes(
+                            "w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm"
+                        ):
+                            ui.badge(str(sap_cod), color="amber").classes("text-black font-bold px-3 py-1 rounded-full")
+                            ui.label(vend_nom).classes("flex-1 font-medium fx-text")
+                            sel_nuevo_dpt_vend = (
+                                ui.select(dpts_disponibles, label="Departamento destino")
+                                .props("rounded outlined dense")
+                                .classes("w-64")
+                            )
+
+                            def asignar_vend_rapido(s=sap_cod, n=vend_nom, selector=sel_nuevo_dpt_vend):
+                                if not selector.value:
+                                    ui.notify("Selecciona primero un departamento", type="warning")
+                                    return
+                                guardar_y_actualizar_vendedor(s, n, str(selector.value), 1)
+
+                            ui.button("Asignar", icon="check", on_click=asignar_vend_rapido).props(
+                                "rounded unelevated color=positive"
+                            ).classes("text-white font-bold px-4 shadow-sm")
+
+        if not df_m.empty:
+            df_tabla = df_m.copy()
+            df_tabla["row_uid"] = df_tabla["departamento"].astype(str) + "_" + df_tabla["idSAP"].astype(str)
+            tabla_maestro_vend.rows = df_tabla.to_dict("records")
+        else:
+            tabla_maestro_vend.rows = []
+        tabla_maestro_vend.update()
+
+    def alta_vendedor_manual():
+        if not in_vend_sap.value or not in_vend_nom.value or not in_vend_dpt.value:
+            ui.notify("Completa código SAP, nombre y departamento", type="warning")
+            return
+        guardar_y_actualizar_vendedor(
+            int(in_vend_sap.value),
+            str(in_vend_nom.value),
+            str(in_vend_dpt.value),
+            1 if chk_vend_activo.value else 0,
+        )
+        in_vend_sap.value = None
+        in_vend_nom.value = ""
+
+    with ui.tab_panel(tab_gestion_vend).classes("p-0"):
+        with contenedor_tab():
+            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                ui.label("Gestión de Vendedores y Departamentos").classes("text-2xl font-bold fx-text")
+                with ui.row().classes("items-center gap-2"):
+                    ui.button(
+                        "Gestionar Departamentos",
+                        icon="account_tree",
+                        on_click=abrir_gestion_departamentos,
+                    ).props("outline rounded color=teal no-caps").classes("px-4 font-bold")
+                    ui.button(
+                        "Volver a Vendedores",
+                        icon="arrow_back",
+                        on_click=cerrar_gestion_vendedores,
+                    ).props("rounded outline color=primary").classes("px-4")
+
+            contenedor_vend_otros = ui.column().classes("w-full gap-2.5")
+
+            with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                ui.label("Alta o edición manual de vendedor").classes("text-lg font-semibold fx-text")
+                with ui.row().classes("w-full gap-3 items-center flex-wrap"):
+                    in_vend_sap = ui.number("Código SAP", format="%.0f").props("outlined rounded dense").classes("w-36")
+                    in_vend_nom = ui.input("Nombre Vendedor").props("outlined rounded dense").classes("flex-1 min-w-[200px]")
+                    in_vend_dpt = (
+                        ui.select(attach_state["dpts_vendedor"], label="Departamento")
+                        .props("outlined rounded dense")
+                        .classes("w-56")
+                    )
+                    chk_vend_activo = ui.checkbox("Activo por defecto", value=True).props("dense color=teal").classes("fx-text")
+                    ui.button("Guardar Vendedor", icon="person_add", on_click=alta_vendedor_manual).props(
+                        "rounded unelevated color=primary"
+                    ).classes("px-5")
+
+            cols_maestro_vend = [
+                {"name": "departamento", "label": "Departamento", "field": "departamento", "sortable": True, "align": "left"},
+                {"name": "idSAP", "label": "Código SAP", "field": "idSAP", "sortable": True, "align": "left"},
+                {"name": "nombreVendedor", "label": "Nombre Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
+                {"name": "activo", "label": "Activo", "field": "activo", "sortable": True, "align": "center"},
+            ]
+            tabla_maestro_vend = ui.table(
+                columns=cols_maestro_vend,
+                rows=[],
+                row_key="row_uid",
+                pagination=20,
+            ).classes("w-full")
+
+            tabla_maestro_vend.add_slot(
+                "body-cell-departamento",
+                '<q-td key="departamento" :props="props"><span class="inline-block px-2.5 py-0.5 rounded-full fx-badge-dpt font-bold text-xs">{{ props.row.departamento }}</span></q-td>',
+            )
+            tabla_maestro_vend.add_slot(
+                "body-cell-idSAP",
+                '<q-td key="idSAP" :props="props"><span class="inline-block px-2.5 py-0.5 rounded-full fx-badge-info font-bold text-xs">{{ props.row.idSAP }}</span></q-td>',
+            )
+            tabla_maestro_vend.add_slot(
+                "body-cell-activo",
+                '<q-td key="activo" :props="props" class="text-center"><span :class="props.row.activo ? \'fx-pos font-bold\' : \'fx-muted\'">{{ props.row.activo ? "Sí" : "No" }}</span></q-td>',
+            )
+
+    # PESTAÑA 3C: GESTIÓN DE DEPARTAMENTOS (NUEVA PESTAÑA DESLIZANTE)
+    def refrescar_gestion_departamentos_ui():
+        dpts_vend = obtener_departamentos_vendedor()
+        attach_state["dpts_vendedor"] = dpts_vend
+        tabla_dpts_vend.rows = [{"nombre": d} for d in dpts_vend]
+        tabla_dpts_vend.update()
+
+        dpts_cat = obtener_departamentos()
+        tabla_dpts_cat.rows = dpts_cat
+        tabla_dpts_cat.update()
+
+    def crear_departamento_vendedor_ui():
+        nom = str(in_nuevo_dpt_vend.value or "").strip().upper()
+        if not nom:
+            ui.notify("Indica el nombre del nuevo departamento de vendedores", type="warning")
+            return
+        guardar_departamento_vendedor(nom)
+        in_nuevo_dpt_vend.value = ""
+        refrescar_gestion_departamentos_ui()
+        refrescar_gestion_vendedores_ui()
+        ui.notify(f"Departamento de vendedores '{nom}' guardado", type="positive")
+
+    def crear_departamento_catalogo_ui():
+        if in_nuevo_dpt_cod.value is None or not str(in_nuevo_dpt_nom.value or "").strip():
+            ui.notify("Indica el código numérico DPT y su nombre", type="warning")
+            return
+        cod = int(in_nuevo_dpt_cod.value)
+        nom = str(in_nuevo_dpt_nom.value).strip().upper()
+        guardar_departamento_catalogo(cod, nom)
+        in_nuevo_dpt_cod.value = None
+        in_nuevo_dpt_nom.value = ""
+        sincronizar_selectores_dpt_catalogo()
+        refrescar_gestion_departamentos_ui()
+        ui.notify(f"Departamento BO {cod} - {nom} guardado", type="positive")
+
+    with ui.tab_panel(tab_gestion_dpt).classes("p-0"):
+        with contenedor_tab():
+            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                ui.label("Gestión de Departamentos").classes("text-2xl font-bold fx-text")
+                ui.button(
+                    "Volver",
+                    icon="arrow_back",
+                    on_click=cerrar_gestion_departamentos,
+                ).props("rounded outline color=primary").classes("px-4")
+
+            with ui.row().classes("w-full grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"):
+                # BLOQUE A: DEPARTAMENTOS DE VENDEDORES (ATTACH)
+                with ui.column().classes("w-full gap-3"):
+                    with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                        ui.label("Departamentos de Vendedores (Attach)").classes("text-lg font-semibold fx-text")
+                        ui.label(
+                            "Añade secciones para clasificar vendedores (ej. GAMMA BLANCA, TELEVISION, MOVILIDAD...)."
+                        ).classes("text-xs fx-muted")
+                        with ui.row().classes("w-full gap-3 items-center"):
+                            in_nuevo_dpt_vend = (
+                                ui.input("Nombre departamento")
+                                .props("outlined rounded dense")
+                                .classes("flex-1")
+                                .on("keydown.enter", crear_departamento_vendedor_ui)
+                            )
+                            ui.button("Añadir", icon="add", on_click=crear_departamento_vendedor_ui).props(
+                                "rounded unelevated color=primary"
+                            ).classes("px-4")
+
+                    tabla_dpts_vend = ui.table(
+                        columns=[
+                            {"name": "nombre", "label": "Departamento Vendedor", "field": "nombre", "sortable": True, "align": "left"},
+                        ],
+                        rows=[],
+                        row_key="nombre",
+                        pagination=15,
+                    ).classes("w-full")
+                    tabla_dpts_vend.add_slot(
+                        "body-cell-nombre",
+                        '<q-td key="nombre" :props="props"><span class="inline-block px-2.5 py-0.5 rounded-full fx-badge-dpt font-bold text-xs">{{ props.row.nombre }}</span></q-td>',
+                    )
+
+                # BLOQUE B: DEPARTAMENTOS NUMÉRICOS DE CATÁLOGO BO (DPT)
+                with ui.column().classes("w-full gap-3"):
+                    with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
+                        ui.label("Departamentos de Catálogo BO (DPT)").classes("text-lg font-semibold fx-text")
+                        ui.label(
+                            "Añade o renombra códigos DPT numéricos para asignar nuevas FDPs en Lista FDPs."
+                        ).classes("text-xs fx-muted")
+                        with ui.row().classes("w-full gap-3 items-center"):
+                            in_nuevo_dpt_cod = (
+                                ui.number("Código DPT", format="%.0f")
+                                .props("outlined rounded dense")
+                                .classes("w-32")
+                            )
+                            in_nuevo_dpt_nom = (
+                                ui.input("Nombre DPT")
+                                .props("outlined rounded dense")
+                                .classes("flex-1")
+                                .on("keydown.enter", crear_departamento_catalogo_ui)
+                            )
+                            ui.button("Guardar", icon="save", on_click=crear_departamento_catalogo_ui).props(
+                                "rounded unelevated color=teal"
+                            ).classes("px-4")
+
+                    tabla_dpts_cat = ui.table(
+                        columns=[
+                            {"name": "dpt", "label": "DPT", "field": "dpt", "sortable": True, "align": "left"},
+                            {"name": "nombre_dpt", "label": "Nombre Departamento", "field": "nombre_dpt", "sortable": True, "align": "left"},
+                        ],
+                        rows=[],
+                        row_key="dpt",
+                        pagination=15,
+                    ).classes("w-full")
+                    tabla_dpts_cat.add_slot(
+                        "body-cell-dpt",
+                        '<q-td key="dpt" :props="props"><span class="inline-block px-2.5 py-0.5 rounded-full fx-badge-info font-bold text-xs">{{ props.row.dpt }}</span></q-td>',
+                    )
+
     # PESTAÑA 4: DETALLE DE TICKET INDIVIDUAL
     with ui.tab_panel(tab_ticket).classes("p-0"):
         with contenedor_tab():
@@ -1683,7 +2074,14 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             refrescar_pendientes_ui()
 
             with ui.card().classes("w-full fx-card rounded-2xl p-5 gap-3"):
-                ui.label("Alta o edición manual en la base de datos SQLite").classes("text-lg font-semibold fx-text")
+                with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                    ui.label("Alta o edición manual en la base de datos SQLite").classes("text-lg font-semibold fx-text")
+                    ui.button(
+                        "Gestionar Departamentos",
+                        icon="account_tree",
+                        on_click=abrir_gestion_departamentos,
+                    ).props("outline rounded dense size=sm color=teal no-caps").classes("px-3 font-bold")
+
                 with ui.row().classes("w-full gap-3 items-center"):
                     in_fdp = ui.number("Código FDP", format="%.0f").props("outlined rounded dense").classes("w-36")
                     in_nom_fdp = ui.input("Nombre FDP").props("outlined rounded dense").classes("flex-1")
