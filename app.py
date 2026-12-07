@@ -1,4 +1,6 @@
+import base64
 import bisect
+import json
 import logging
 import re
 import sys
@@ -8,6 +10,7 @@ import pandas as pd
 from nicegui import app, events, run, ui
 from core.bo_processor import procesar_bo
 from core.db_manager import (
+    eliminar_vendedor_departamento,
     guardar_articulos_lote,
     guardar_departamento_catalogo,
     guardar_departamento_vendedor,
@@ -27,9 +30,9 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+app.add_static_files("/assets", str(ASSETS_DIR))
 
 inicializar_bd()
-app.add_static_files("/assets", str(ASSETS_DIR))
 
 _RE_FECHA_TICKET = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _CACHE_FECHAS_TICKET: dict[str, str] = {}
@@ -56,6 +59,7 @@ estado = {
     "gestion_dpt_abierta": False,
     "tab_gestion_dpt_visible": False,
     "otros_vend_expandido": True,
+    "saps_eliminados": set(),
 }
 
 # --- 1. FORMATEO Y HELPERS DE DATOS ---
@@ -100,6 +104,27 @@ def actualizar_color_attach_kpi(etiqueta: ui.label, pct: float, umbral_verde: fl
     else:
         clase = "fx-neg"
     etiqueta.classes(remove="fx-pos fx-warn fx-neg fx-muted", add=clase)
+
+def obtener_logo_svg_watermark_data_url(es_oscuro: bool) -> str:
+    """Lee el logo SVG de assets y lo prepara como data URL para incrustarlo en el canvas."""
+    candidatos = (
+        ["MM_logo_white.svg", "MM_logo_red.svg", "MM_logo_black.svg"]
+        if es_oscuro
+        else ["MM_logo_red.svg", "MM_logo_black.svg", "MM_logo_white.svg"]
+    )
+    svg_path = next((ASSETS_DIR / nombre for nombre in candidatos if (ASSETS_DIR / nombre).exists()), None)
+    if svg_path is None:
+        svg_path = next(ASSETS_DIR.glob("*.svg"), None)
+    if svg_path is None:
+        return ""
+
+    svg_texto = svg_path.read_text(encoding="utf-8")
+    if not es_oscuro and svg_path.name == "MM_logo_white.svg":
+        svg_texto = re.sub(r"#(?:fff|ffffff)\b", "#111111", svg_texto, flags=re.IGNORECASE)
+        svg_texto = re.sub(r'fill="white"', 'fill="#111111"', svg_texto, flags=re.IGNORECASE)
+
+    b64 = base64.b64encode(svg_texto.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{b64}"
 
 def _recalcular_df_fecha():
     df = estado["df_lineas"]
@@ -793,7 +818,7 @@ async def cargar_bo(e: events.UploadEventArguments):
     actualizar_opciones_dpt()
     inicializar_controles_fecha()
 
-    # Detectar vendedores nuevos del archivo y darlos de alta una sola vez en OTROS
+    # Detectar vendedores nuevos del archivo y darlos de alta una sola vez en OTROS (ignorando los eliminados)
     df_m_actual = obtener_vendedor_departamento()
     saps_existentes = set(df_m_actual["idSAP"].astype(int).tolist()) if not df_m_actual.empty else set()
     vendedores_archivo = (
@@ -803,7 +828,7 @@ async def cargar_bo(e: events.UploadEventArguments):
     )
     for row_v in vendedores_archivo.itertuples(index=False):
         sap_v = int(row_v.idVendedor)
-        if sap_v not in saps_existentes:
+        if sap_v not in saps_existentes and sap_v not in estado["saps_eliminados"]:
             nom_v = str(row_v.nombreVendedor or f"VENDEDOR {sap_v}").strip()
             guardar_vendedor_departamento(sap_v, nom_v, "OTROS", 1)
 
@@ -862,6 +887,173 @@ def _tarjeta_kpi(
         )
 
 ui.add_head_html("""
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+window.exportarTablaAttachPortapapeles = async function(logoDataUrl, esOscuro) {
+    try {
+        if (typeof html2canvas === 'undefined') {
+            return { ok: false, msg: 'No se pudo cargar html2canvas en el navegador.' };
+        }
+        const wrapper = document.getElementById('tabla-attach-export');
+        if (!wrapper) {
+            return { ok: false, msg: 'No se encontró la tabla de Attach.' };
+        }
+        const tableEl = wrapper.querySelector('table.q-table') || wrapper.querySelector('table');
+        if (!tableEl || tableEl.querySelectorAll('tbody tr').length === 0) {
+            return { ok: false, msg: 'No hay filas visibles para exportar.' };
+        }
+
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+        }
+
+        const bgColor = esOscuro ? '#171717' : '#FFFFFF';
+        const borderColor = esOscuro ? '#2A2A2A' : '#E6E6E6';
+        const textColor = esOscuro ? '#F5F5F5' : '#111111';
+
+        const rect = tableEl.getBoundingClientRect();
+        const anchoTabla = Math.ceil(Math.max(tableEl.scrollWidth, rect.width));
+
+        // Medimos las dimensiones reales de cada píldora (Departamento y SAP) antes de clonar
+        const origBadges = Array.from(tableEl.querySelectorAll('.fx-badge-dpt, .fx-badge-info'));
+        const badgeMetrics = origBadges.map((el) => {
+            const r = el.getBoundingClientRect();
+            const cs = window.getComputedStyle(el);
+            return {
+                width: r.width,
+                height: r.height,
+                bg: cs.backgroundColor,
+                color: cs.color,
+                radius: cs.borderRadius
+            };
+        });
+
+        // Clonamos únicamente la tabla (desde encabezado "Departamento, SAP..." hasta la última fila)
+        const host = document.createElement('div');
+        host.style.position = 'fixed';
+        host.style.left = '-100000px';
+        host.style.top = '0';
+        host.style.width = anchoTabla + 'px';
+        host.style.backgroundColor = bgColor;
+        host.style.padding = '0';
+        host.style.margin = '0';
+        host.style.zIndex = '-9999';
+
+        const clone = tableEl.cloneNode(true);
+        clone.style.width = anchoTabla + 'px';
+        clone.style.margin = '0';
+        clone.style.backgroundColor = bgColor;
+
+        // Corregimos el alineado vertical de las píldoras en el clon para evitar el desfase en html2canvas
+        const cloneBadges = clone.querySelectorAll('.fx-badge-dpt, .fx-badge-info');
+        cloneBadges.forEach((badge, idx) => {
+            const m = badgeMetrics[idx];
+            badge.style.display = 'inline-flex';
+            badge.style.alignItems = 'center';
+            badge.style.justifyContent = 'center';
+            badge.style.lineHeight = '1';
+            badge.style.verticalAlign = 'middle';
+            badge.style.paddingTop = '0px';
+            badge.style.paddingBottom = '1px';
+            if (m && m.height > 0) {
+                badge.style.height = m.height + 'px';
+                badge.style.minWidth = m.width + 'px';
+                badge.style.backgroundColor = m.bg;
+                badge.style.color = m.color;
+                badge.style.borderRadius = m.radius;
+            }
+        });
+
+        host.appendChild(clone);
+        document.body.appendChild(host);
+
+        let tableCanvas;
+        try {
+            tableCanvas = await html2canvas(clone, {
+                backgroundColor: bgColor,
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                width: anchoTabla,
+                windowWidth: anchoTabla
+            });
+        } finally {
+            document.body.removeChild(host);
+        }
+
+        // Creamos el lienzo final añadiendo una franja inferior con CONFIDENTIAL y el logo SVG semitransparente
+        const scale = 2;
+        const footerH = 46 * scale;
+        const padX = 16 * scale;
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = tableCanvas.width;
+        outCanvas.height = tableCanvas.height + footerH;
+
+        const ctx = outCanvas.getContext('2d');
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+        // Dibujamos la tabla capturada
+        ctx.drawImage(tableCanvas, 0, 0);
+
+        // Línea separadora sutil antes del pie
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1 * scale;
+        ctx.beginPath();
+        ctx.moveTo(0, tableCanvas.height + 0.5 * scale);
+        ctx.lineTo(outCanvas.width, tableCanvas.height + 0.5 * scale);
+        ctx.stroke();
+
+        // Marca de agua en la esquina inferior derecha: CONFIDENTIAL + Logo SVG semitransparente
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+
+        let rightCursor = outCanvas.width - padX;
+        const centerY = tableCanvas.height + (footerH / 2);
+
+        if (logoDataUrl) {
+            await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const targetH = 22 * scale;
+                    const ratio = (img.naturalWidth && img.naturalHeight)
+                        ? (img.naturalWidth / img.naturalHeight)
+                        : 4.5;
+                    const targetW = targetH * ratio;
+                    ctx.drawImage(img, rightCursor - targetW, centerY - (targetH / 2), targetW, targetH);
+                    rightCursor -= (targetW + 14 * scale);
+                    resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = logoDataUrl;
+            });
+        }
+
+        ctx.fillStyle = textColor;
+        ctx.font = `bold ${14 * scale}px "Presto MM Text Pro", -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CONFIDENTIAL', rightCursor, centerY + 1 * scale);
+        ctx.restore();
+
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/png'));
+        if (!blob) {
+            return { ok: false, msg: 'No se pudo generar la imagen PNG.' };
+        }
+
+        if (navigator.clipboard && window.ClipboardItem) {
+            await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+            ]);
+            return { ok: true, msg: 'Imagen copiada al portapapeles.' };
+        }
+        return { ok: false, msg: 'El portapapeles de imágenes no está disponible en este entorno.' };
+    } catch (err) {
+        return { ok: false, msg: String(err && err.message ? err.message : err) };
+    }
+};
+</script>
 <style>
     :root {
         /* Paleta MediaMarkt Modo Claro */
@@ -1662,14 +1854,35 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             )
 
             # --- BLOQUE ATTACH POR DEPARTAMENTO Y VENDEDOR ---
+            async def exportar_attach_a_portapapeles():
+                es_oscuro = bool(modo_oscuro.value)
+                logo_data_url = obtener_logo_svg_watermark_data_url(es_oscuro)
+                res = await ui.run_javascript(
+                    f"window.exportarTablaAttachPortapapeles({json.dumps(logo_data_url)}, {json.dumps(es_oscuro)})",
+                    timeout=15.0,
+                )
+                if isinstance(res, dict) and res.get("ok"):
+                    ui.notify(res.get("msg", "Imagen copiada al portapapeles"), type="positive")
+                else:
+                    detalle = res.get("msg", "Error al exportar imagen") if isinstance(res, dict) else "Error al exportar imagen"
+                    ui.notify(detalle, type="warning")
+
             ui.separator().classes("my-1 opacity-20")
-            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+            with ui.row().classes("w-full items-center justify-between flex-wrap gap-3"):
                 ui.label("Attach por vendedor (detectados en archivo)").classes("text-xl font-bold fx-text")
-                with ui.row().classes("items-center gap-2 flex-wrap"):
+                with ui.row().classes("items-center gap-3 flex-wrap"):
+                    ui.button(
+                        "Copiar imagen",
+                        icon="content_copy",
+                        on_click=exportar_attach_a_portapapeles,
+                    ).props("unelevated color=primary no-caps").classes(
+                        "mm-btn-solid px-4 py-2 text-sm"
+                    ).tooltip("Copiar tabla al portapapeles con sello CONFIDENTIAL")
+
                     # Botón desplegable modular para elegir qué bloques de cálculo son visibles
                     with ui.button("Cálculos visibles (4/5)", icon="view_column").props(
-                        "flat dense size=sm no-caps"
-                    ).classes("mm-btn-outline px-3 py-1 text-xs") as btn_modulos_attach:
+                        "flat no-caps"
+                    ).classes("mm-btn-outline px-4 py-2 text-sm") as btn_modulos_attach:
                         with ui.menu().props("auto-close=false").classes("mm-menu-card p-3 min-w-[240px]"):
                             ui.label("Bloques de cálculo visibles").classes(
                                 "text-xs font-bold fx-muted uppercase tracking-wide pb-2"
@@ -1706,12 +1919,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         "Activar todos",
                         icon="check_box",
                         on_click=lambda: cambiar_todos_attach(True),
-                    ).props("flat dense size=sm color=positive no-caps").classes("font-bold")
+                    ).props("flat color=positive no-caps").classes("font-bold px-3.5 py-2 text-sm rounded-lg")
                     ui.button(
                         "Desactivar todos",
                         icon="check_box_outline_blank",
                         on_click=lambda: cambiar_todos_attach(False),
-                    ).props("flat dense size=sm color=grey no-caps").classes("font-bold")
+                    ).props("flat color=grey no-caps").classes("font-bold px-3.5 py-2 text-sm rounded-lg")
 
             attach_state = {
                 "df_maestro": obtener_maestro_vendedores_activos_archivo(),
@@ -1989,12 +2202,13 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 tabla_attach.columns = construir_columnas_attach()
                 tabla_attach.update()
 
-            tabla_attach = ui.table(
-                columns=construir_columnas_attach(),
-                rows=[],
-                row_key="row_uid",
-                pagination=30,
-            ).classes("w-full")
+            with ui.element("div").props("id=tabla-attach-export").classes("w-full"):
+                tabla_attach = ui.table(
+                    columns=construir_columnas_attach(),
+                    rows=[],
+                    row_key="row_uid",
+                    pagination=30,
+                ).classes("w-full")
 
             tabla_attach.add_slot(
                 "body-cell-departamento",
@@ -2032,6 +2246,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         if not nombre_limpio:
             ui.notify("Indica el nombre del vendedor", type="warning")
             return
+        estado["saps_eliminados"].discard(int(id_sap))
         guardar_vendedor_departamento(id_sap, nombre_limpio, departamento, activo)
 
         df_l = estado["df_lineas"]
@@ -2047,6 +2262,82 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             ui.notify(f"Vendedor {id_sap} ({nombre_limpio}) asignado a {departamento}", type="positive")
         refrescar_gestion_vendedores_ui()
 
+    def ejecutar_eliminacion_vendedor(id_sap: int, nombre: str):
+        client = ui.context.client
+        sap_int = int(id_sap)
+        eliminar_vendedor_departamento(sap_int)
+        estado["saps_eliminados"].add(sap_int)
+
+        attach_state["df_maestro"] = obtener_maestro_vendedores_activos_archivo()
+        reconstruir_filtros_attach()
+        actualizar_vista_vendedores()
+        with client:
+            ui.notify(f"Vendedor {sap_int} ({nombre}) eliminado correctamente", type="negative")
+        refrescar_gestion_vendedores_ui()
+
+    # Diálogo de confirmación con verificación exacta de nombre
+    vendedor_a_eliminar = {"idSAP": 0, "nombre": ""}
+
+    with ui.dialog() as dialog_eliminar_vend, ui.card().classes("w-full max-w-md fx-card p-6 gap-4"):
+        with ui.row().classes("items-center gap-2"):
+            ui.icon("warning", size="sm").classes("fx-neg")
+            lbl_del_titulo = ui.label("Eliminar vendedor").classes("text-lg font-bold fx-text")
+
+        ui.label(
+            "Esta acción eliminará al vendedor del maestro y dejará de aparecer en los cálculos de Attach."
+        ).classes("text-xs fx-muted")
+
+        with ui.column().classes("w-full fx-subpanel-inner p-3 gap-1"):
+            ui.label("Para confirmar, escribe exactamente el nombre del vendedor:").classes("text-xs fx-muted")
+            lbl_del_nombre_objetivo = ui.label("").classes("text-sm font-bold fx-neg select-all")
+
+        def al_escribir_confirmacion_borrado(e):
+            escrito = str(e.value or "").strip()
+            esperado = vendedor_a_eliminar["nombre"].strip()
+            if escrito == esperado and esperado != "":
+                btn_confirmar_del.enable()
+            else:
+                btn_confirmar_del.disable()
+
+        in_del_confirmar = (
+            ui.input(
+                placeholder="Escribe el nombre exacto aquí...",
+                on_change=al_escribir_confirmacion_borrado,
+            )
+            .props("outlined dense autocomplete=off")
+            .classes("w-full mm-input")
+        )
+
+        def confirmar_eliminacion_vendedor():
+            if str(in_del_confirmar.value or "").strip() != vendedor_a_eliminar["nombre"].strip():
+                return
+            sap_del = vendedor_a_eliminar["idSAP"]
+            nom_del = vendedor_a_eliminar["nombre"]
+            dialog_eliminar_vend.close()
+            ejecutar_eliminacion_vendedor(sap_del, nom_del)
+
+        in_del_confirmar.on("keydown.enter", confirmar_eliminacion_vendedor)
+
+        with ui.row().classes("w-full justify-end gap-2 pt-2"):
+            ui.button("Cancelar", on_click=dialog_eliminar_vend.close).props("flat no-caps").classes(
+                "mm-btn-outline px-4"
+            )
+            btn_confirmar_del = (
+                ui.button("Eliminar definitivamente", icon="delete_forever", on_click=confirmar_eliminacion_vendedor)
+                .props("unelevated color=negative no-caps")
+                .classes("mm-btn-solid px-4")
+            )
+            btn_confirmar_del.disable()
+
+    def abrir_dialogo_eliminar_vendedor(id_sap: int, nombre: str):
+        vendedor_a_eliminar["idSAP"] = int(id_sap)
+        vendedor_a_eliminar["nombre"] = str(nombre).strip()
+        lbl_del_titulo.text = f"Eliminar vendedor · SAP {int(id_sap)}"
+        lbl_del_nombre_objetivo.text = vendedor_a_eliminar["nombre"]
+        in_del_confirmar.value = ""
+        btn_confirmar_del.disable()
+        dialog_eliminar_vend.open()
+
     def alternar_lista_otros_vendedores():
         estado["otros_vend_expandido"] = not estado["otros_vend_expandido"]
         refrescar_gestion_vendedores_ui()
@@ -2054,8 +2345,6 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
     def refrescar_gestion_vendedores_ui():
         df_m = obtener_vendedor_departamento()
         dpts_disponibles = attach_state["dpts_vendedor"]
-        in_vend_dpt.options = dpts_disponibles
-        in_vend_dpt.update()
         sel_edit_dpt.options = dpts_disponibles
         sel_edit_dpt.update()
 
@@ -2101,6 +2390,11 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                                 "unelevated color=positive no-caps"
                             ).classes("mm-btn-solid text-white font-bold px-4")
 
+                            ui.button(
+                                icon="delete_outline",
+                                on_click=lambda s=sap_cod, n=vend_nom: abrir_dialogo_eliminar_vendedor(s, n),
+                            ).props("flat round dense color=negative").tooltip("Eliminar vendedor")
+
         if not df_m.empty:
             df_tabla = df_m.copy()
             df_tabla["row_uid"] = df_tabla["idSAP"].astype(str)
@@ -2108,19 +2402,6 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
         else:
             tabla_maestro_vend.rows = []
         tabla_maestro_vend.update()
-
-    def alta_vendedor_manual():
-        if not in_vend_sap.value or not in_vend_nom.value or not in_vend_dpt.value:
-            ui.notify("Completa código SAP, nombre y departamento", type="warning")
-            return
-        guardar_y_actualizar_vendedor(
-            int(in_vend_sap.value),
-            str(in_vend_nom.value),
-            str(in_vend_dpt.value),
-            1 if chk_vend_activo.value else 0,
-        )
-        in_vend_sap.value = None
-        in_vend_nom.value = ""
 
     # Diálogo de edición rápida de vendedor
     vendedor_en_edicion = {"idSAP": 0}
@@ -2181,27 +2462,12 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
             contenedor_vend_otros = ui.column().classes("w-full gap-2.5")
 
-            with ui.card().classes("w-full fx-card p-5 gap-3"):
-                ui.label("Alta o edición manual de vendedor").classes("text-lg font-semibold fx-text")
-                with ui.row().classes("w-full gap-3 items-center flex-wrap"):
-                    in_vend_sap = ui.number("Código SAP", format="%.0f").props("outlined dense").classes("w-36 mm-input")
-                    in_vend_nom = ui.input("Nombre Vendedor").props("outlined dense").classes("flex-1 min-w-[200px] mm-input")
-                    in_vend_dpt = (
-                        ui.select(attach_state["dpts_vendedor"], label="Departamento")
-                        .props("outlined dense")
-                        .classes("w-56 mm-input")
-                    )
-                    chk_vend_activo = ui.checkbox("Activo por defecto", value=True).props("dense color=primary").classes("fx-text")
-                    ui.button("Guardar Vendedor", icon="person_add", on_click=alta_vendedor_manual).props(
-                        "unelevated color=primary no-caps"
-                    ).classes("mm-btn-solid px-5")
-
             cols_maestro_vend = [
                 {"name": "departamento", "label": "Departamento", "field": "departamento", "sortable": True, "align": "left"},
                 {"name": "idSAP", "label": "Código SAP", "field": "idSAP", "sortable": True, "align": "left"},
                 {"name": "nombreVendedor", "label": "Nombre Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
                 {"name": "activo", "label": "Activo", "field": "activo", "sortable": True, "align": "center"},
-                {"name": "acciones", "label": "Acciones", "field": "acciones", "align": "center", "style": "width: 110px"},
+                {"name": "acciones", "label": "Acciones", "field": "acciones", "align": "center", "style": "width: 190px"},
             ]
             tabla_maestro_vend = ui.table(
                 columns=cols_maestro_vend,
@@ -2211,6 +2477,10 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             ).classes("w-full")
 
             tabla_maestro_vend.on("editar_vend", lambda e: abrir_dialogo_edicion_vendedor(e.args))
+            tabla_maestro_vend.on(
+                "eliminar_vend",
+                lambda e: abrir_dialogo_eliminar_vendedor(int(e.args["idSAP"]), str(e.args["nombreVendedor"])),
+            )
 
             tabla_maestro_vend.add_slot(
                 "body-cell-departamento",
@@ -2228,17 +2498,30 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 "body-cell-acciones",
                 """
                 <q-td key="acciones" :props="props" class="text-center">
-                    <q-btn
-                        size="sm"
-                        flat
-                        dense
-                        no-caps
-                        icon="edit"
-                        label="Editar"
-                        style="color: var(--fx-accent)"
-                        class="font-bold px-2"
-                        @click.stop="$parent.$emit('editar_vend', props.row)"
-                    />
+                    <div class="inline-flex items-center gap-1">
+                        <q-btn
+                            size="sm"
+                            flat
+                            dense
+                            no-caps
+                            icon="edit"
+                            label="Editar"
+                            style="color: var(--fx-accent)"
+                            class="font-bold px-2"
+                            @click.stop="$parent.$emit('editar_vend', props.row)"
+                        />
+                        <q-btn
+                            size="sm"
+                            flat
+                            dense
+                            no-caps
+                            icon="delete"
+                            label="Eliminar"
+                            color="negative"
+                            class="font-bold px-2"
+                            @click.stop="$parent.$emit('eliminar_vend', props.row)"
+                        />
+                    </div>
                 </q-td>
                 """,
             )

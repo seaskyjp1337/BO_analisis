@@ -511,6 +511,14 @@ def guardar_vendedor_departamento(id_sap: int, nombre_vendedor: str, departament
         )
 
 
+def eliminar_vendedor_departamento(id_sap: int) -> None:
+    """Elimina un vendedor del maestro de departamentos (y de la tabla vendedor)."""
+    sap = int(id_sap)
+    with _conectar() as conn:
+        conn.execute("DELETE FROM vendedor_departamento WHERE idSAP = ?", (sap,))
+        conn.execute("DELETE FROM vendedor WHERE idVendedor = ?", (sap,))
+
+
 def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
     """Inserta o actualiza en lote los artículos (idArticulo, nombreArticulo, fdp) cuya FDP exista en catalogo_fdp."""
     if not articulos:
