@@ -31,6 +31,12 @@ BASE_DIR = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file_
 ASSETS_DIR = BASE_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 app.add_static_files("/assets", str(ASSETS_DIR))
+APP_DATA_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent.parent
+)
+DB_PATH = APP_DATA_DIR / "ventas_bo.db"
 
 inicializar_bd()
 
@@ -456,33 +462,26 @@ def calcular_base_attach_todos(
 def alternar_tabla_vendedores():
     estado["mostrar_tabla_vendedores"] = not estado["mostrar_tabla_vendedores"]
     visible = estado["mostrar_tabla_vendedores"]
-    tabla_vendedores.visible = visible
+    contenedor_venta_acumulada.visible = visible
     btn_toggle_vendedores.text = (
         "Ocultar venta acumulada" if visible else "Venta acumulada por vendedor"
     )
     btn_toggle_vendedores.props(f"icon={'visibility_off' if visible else 'chevron_right'}")
     if visible:
-        actualizar_vista_vendedores()
+        actualizar_tabla_venta_acumulada()
 
-def actualizar_vista_vendedores():
-    df_l = estado["df_fecha"]
-    estado["tickets_vendedor_cache"].clear()
-    recalcular_cache_attach()
-
-    if df_l.empty:
-        if tabla_vendedores.rows:
-            tabla_vendedores.rows = []
-            tabla_vendedores.update()
-        kpi_vend_activos.text = "0"
-        kpi_vend_tickets.text = "0"
-        kpi_vend_venta.text = "0,00 €"
-        actualizar_color_kpi(kpi_vend_venta, 0.0, "fx-pos")
-        kpi_vend_medio.text = "0,00 €"
-        actualizar_color_kpi(kpi_vend_medio, 0.0, "fx-accent")
-        refrescar_tabla_attach()
+def actualizar_tabla_venta_acumulada():
+    """Actualiza exclusivamente la tabla desplegable de venta acumulada usando su propio buscador."""
+    if not estado["mostrar_tabla_vendedores"]:
         return
 
-    texto = str(buscador_vendedor.value or "").strip().lower()
+    df_l = estado["df_fecha"]
+    if df_l.empty:
+        tabla_vendedores.rows = []
+        tabla_vendedores.update()
+        return
+
+    texto = str(buscador_venta_acumulada.value or "").strip().lower()
     df_f = df_l
     if texto:
         mask = (
@@ -494,21 +493,6 @@ def actualizar_vista_vendedores():
 
     estado["df_filtrado_vend"] = df_f
     estado["indices_vendedores"] = df_f.groupby("idVendedor").indices if not df_f.empty else {}
-
-    total_tickets = int(df_f["ticket_unico"].nunique()) if not df_f.empty else 0
-    total_venta = float(df_f["venta_bruta"].sum()) if not df_f.empty else 0.0
-    ticket_medio_global = total_venta / total_tickets if total_tickets else 0.0
-    kpi_vend_activos.text = formatear_entero(df_f["idVendedor"].nunique() if not df_f.empty else 0)
-    kpi_vend_tickets.text = formatear_entero(total_tickets)
-    kpi_vend_venta.text = formatear_euros(total_venta)
-    actualizar_color_kpi(kpi_vend_venta, total_venta, "fx-pos")
-    kpi_vend_medio.text = formatear_euros(ticket_medio_global)
-    actualizar_color_kpi(kpi_vend_medio, ticket_medio_global, "fx-accent")
-
-    refrescar_tabla_attach()
-
-    if not estado["mostrar_tabla_vendedores"]:
-        return
 
     if df_f.empty:
         tabla_vendedores.rows = []
@@ -530,6 +514,38 @@ def actualizar_vista_vendedores():
         tabla_vendedores.rows = grp.to_dict("records")
 
     tabla_vendedores.update()
+
+def actualizar_vista_vendedores():
+    df_l = estado["df_fecha"]
+    estado["tickets_vendedor_cache"].clear()
+    recalcular_cache_attach()
+
+    if df_l.empty:
+        if tabla_vendedores.rows:
+            tabla_vendedores.rows = []
+            tabla_vendedores.update()
+        kpi_vend_activos.text = "0"
+        kpi_vend_tickets.text = "0"
+        kpi_vend_venta.text = "0,00 €"
+        actualizar_color_kpi(kpi_vend_venta, 0.0, "fx-pos")
+        kpi_vend_medio.text = "0,00 €"
+        actualizar_color_kpi(kpi_vend_medio, 0.0, "fx-accent")
+        refrescar_tabla_attach()
+        return
+
+    # KPIs globales del periodo (independientes de los buscadores de cada sección)
+    total_tickets = int(df_l["ticket_unico"].nunique())
+    total_venta = float(df_l["venta_bruta"].sum())
+    ticket_medio_global = total_venta / total_tickets if total_tickets else 0.0
+    kpi_vend_activos.text = formatear_entero(df_l["idVendedor"].nunique())
+    kpi_vend_tickets.text = formatear_entero(total_tickets)
+    kpi_vend_venta.text = formatear_euros(total_venta)
+    actualizar_color_kpi(kpi_vend_venta, total_venta, "fx-pos")
+    kpi_vend_medio.text = formatear_euros(ticket_medio_global)
+    actualizar_color_kpi(kpi_vend_medio, ticket_medio_global, "fx-accent")
+
+    refrescar_tabla_attach()
+    actualizar_tabla_venta_acumulada()
 
 def expandir_vendedor(id_vend: int):
     df_f = estado["df_filtrado_vend"]
@@ -863,7 +879,7 @@ def alta_fdp():
         return
     guardar_y_reclasificar(int(in_fdp.value), in_nom_fdp.value or "SIN DESCRIPCIÓN", int(in_dpt.value))
 
-# --- 6. HELPERS DE UI Y ESTILOS (ESTILO MEDIAMARKT) ---
+# --- 6. HELPERS DE UI Y CARGA DE RECURSOS FRONTEND ---
 def contenedor_tab(extra_classes: str = "") -> ui.column:
     return ui.column().classes(f"w-full max-w-[1440px] mx-auto px-6 pb-16 pt-5 gap-5 {extra_classes}".strip())
 
@@ -888,539 +904,8 @@ def _tarjeta_kpi(
 
 ui.add_head_html("""
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script>
-window.exportarTablaAttachPortapapeles = async function(logoDataUrl, esOscuro) {
-    try {
-        if (typeof html2canvas === 'undefined') {
-            return { ok: false, msg: 'No se pudo cargar html2canvas en el navegador.' };
-        }
-        const wrapper = document.getElementById('tabla-attach-export');
-        if (!wrapper) {
-            return { ok: false, msg: 'No se encontró la tabla de Attach.' };
-        }
-        const tableEl = wrapper.querySelector('table.q-table') || wrapper.querySelector('table');
-        if (!tableEl || tableEl.querySelectorAll('tbody tr').length === 0) {
-            return { ok: false, msg: 'No hay filas visibles para exportar.' };
-        }
-
-        if (document.fonts && document.fonts.ready) {
-            await document.fonts.ready;
-        }
-
-        const bgColor = esOscuro ? '#171717' : '#FFFFFF';
-        const borderColor = esOscuro ? '#2A2A2A' : '#E6E6E6';
-        const textColor = esOscuro ? '#F5F5F5' : '#111111';
-
-        const rect = tableEl.getBoundingClientRect();
-        const anchoTabla = Math.ceil(Math.max(tableEl.scrollWidth, rect.width));
-
-        // Medimos las dimensiones reales de cada píldora (Departamento y SAP) antes de clonar
-        const origBadges = Array.from(tableEl.querySelectorAll('.fx-badge-dpt, .fx-badge-info'));
-        const badgeMetrics = origBadges.map((el) => {
-            const r = el.getBoundingClientRect();
-            const cs = window.getComputedStyle(el);
-            return {
-                width: r.width,
-                height: r.height,
-                bg: cs.backgroundColor,
-                color: cs.color,
-                radius: cs.borderRadius
-            };
-        });
-
-        // Clonamos únicamente la tabla (desde encabezado "Departamento, SAP..." hasta la última fila)
-        const host = document.createElement('div');
-        host.style.position = 'fixed';
-        host.style.left = '-100000px';
-        host.style.top = '0';
-        host.style.width = anchoTabla + 'px';
-        host.style.backgroundColor = bgColor;
-        host.style.padding = '0';
-        host.style.margin = '0';
-        host.style.zIndex = '-9999';
-
-        const clone = tableEl.cloneNode(true);
-        clone.style.width = anchoTabla + 'px';
-        clone.style.margin = '0';
-        clone.style.backgroundColor = bgColor;
-
-        // Corregimos el alineado vertical de las píldoras en el clon para evitar el desfase en html2canvas
-        const cloneBadges = clone.querySelectorAll('.fx-badge-dpt, .fx-badge-info');
-        cloneBadges.forEach((badge, idx) => {
-            const m = badgeMetrics[idx];
-            badge.style.display = 'inline-flex';
-            badge.style.alignItems = 'center';
-            badge.style.justifyContent = 'center';
-            badge.style.lineHeight = '1';
-            badge.style.verticalAlign = 'middle';
-            badge.style.paddingTop = '0px';
-            badge.style.paddingBottom = '1px';
-            if (m && m.height > 0) {
-                badge.style.height = m.height + 'px';
-                badge.style.minWidth = m.width + 'px';
-                badge.style.backgroundColor = m.bg;
-                badge.style.color = m.color;
-                badge.style.borderRadius = m.radius;
-            }
-        });
-
-        host.appendChild(clone);
-        document.body.appendChild(host);
-
-        let tableCanvas;
-        try {
-            tableCanvas = await html2canvas(clone, {
-                backgroundColor: bgColor,
-                scale: 2,
-                useCORS: true,
-                logging: false,
-                width: anchoTabla,
-                windowWidth: anchoTabla
-            });
-        } finally {
-            document.body.removeChild(host);
-        }
-
-        // Creamos el lienzo final añadiendo una franja inferior con CONFIDENTIAL y el logo SVG semitransparente
-        const scale = 2;
-        const footerH = 46 * scale;
-        const padX = 16 * scale;
-
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = tableCanvas.width;
-        outCanvas.height = tableCanvas.height + footerH;
-
-        const ctx = outCanvas.getContext('2d');
-        ctx.fillStyle = bgColor;
-        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-
-        // Dibujamos la tabla capturada
-        ctx.drawImage(tableCanvas, 0, 0);
-
-        // Línea separadora sutil antes del pie
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 1 * scale;
-        ctx.beginPath();
-        ctx.moveTo(0, tableCanvas.height + 0.5 * scale);
-        ctx.lineTo(outCanvas.width, tableCanvas.height + 0.5 * scale);
-        ctx.stroke();
-
-        // Marca de agua en la esquina inferior derecha: CONFIDENTIAL + Logo SVG semitransparente
-        ctx.save();
-        ctx.globalAlpha = 0.24;
-
-        let rightCursor = outCanvas.width - padX;
-        const centerY = tableCanvas.height + (footerH / 2);
-
-        if (logoDataUrl) {
-            await new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    const targetH = 22 * scale;
-                    const ratio = (img.naturalWidth && img.naturalHeight)
-                        ? (img.naturalWidth / img.naturalHeight)
-                        : 4.5;
-                    const targetW = targetH * ratio;
-                    ctx.drawImage(img, rightCursor - targetW, centerY - (targetH / 2), targetW, targetH);
-                    rightCursor -= (targetW + 14 * scale);
-                    resolve();
-                };
-                img.onerror = () => resolve();
-                img.src = logoDataUrl;
-            });
-        }
-
-        ctx.fillStyle = textColor;
-        ctx.font = `bold ${14 * scale}px "Presto MM Text Pro", -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('CONFIDENTIAL', rightCursor, centerY + 1 * scale);
-        ctx.restore();
-
-        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/png'));
-        if (!blob) {
-            return { ok: false, msg: 'No se pudo generar la imagen PNG.' };
-        }
-
-        if (navigator.clipboard && window.ClipboardItem) {
-            await navigator.clipboard.write([
-                new ClipboardItem({ 'image/png': blob })
-            ]);
-            return { ok: true, msg: 'Imagen copiada al portapapeles.' };
-        }
-        return { ok: false, msg: 'El portapapeles de imágenes no está disponible en este entorno.' };
-    } catch (err) {
-        return { ok: false, msg: String(err && err.message ? err.message : err) };
-    }
-};
-</script>
-<style>
-    :root {
-        /* Paleta MediaMarkt Modo Claro */
-        --mm-red: #DF0000;
-        --mm-red-dark: #B80000;
-        --mm-black: #000000;
-        --mm-yellow: #FFCC00;
-        --mm-purple: #7B2CBF;
-
-        --app-bg: #FFFFFF;
-        --card-bg: #FFFFFF;
-        --card-border: #E2E2E2;
-        --card-border-sky: #111111;
-        --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-        --card-shadow-hover: 0 8px 22px rgba(0, 0, 0, 0.09);
-        --table-bg: #FFFFFF;
-        --table-head-bg: #F5F5F5;
-        --table-border: #E6E6E6;
-        --row-hover: #FFF2F2;
-        --sub-panel-bg: #FAFAFA;
-        --sub-panel-inner: #F2F2F2;
-        --input-bg: #FFFFFF;
-        --pill-muted-bg: #F2F2F2;
-
-        --fx-text: #111111;
-        --fx-muted: #666666;
-        --fx-neg: #DF0000;
-        --fx-accent: #DF0000;
-        --fx-pos: #008A3E;
-        --fx-warn: #B28900;
-        --fx-info: #111111;
-
-        --fx-badge-dpt-bg: rgba(223, 0, 0, 0.10);
-        --fx-badge-dpt-fg: #DF0000;
-        --fx-badge-fdp-bg: #FFCC00;
-        --fx-badge-fdp-fg: #000000;
-        --fx-badge-info-bg: #111111;
-        --fx-badge-info-fg: #FFFFFF;
-    }
-
-    body.body--dark {
-        /* Paleta MediaMarkt Modo Oscuro */
-        --app-bg: #0D0D0D;
-        --card-bg: #171717;
-        --card-border: #2C2C2C;
-        --card-border-sky: #DF0000;
-        --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.50);
-        --card-shadow-hover: 0 10px 26px rgba(223, 0, 0, 0.18);
-        --table-bg: #171717;
-        --table-head-bg: #222222;
-        --table-border: #2A2A2A;
-        --row-hover: rgba(223, 0, 0, 0.12);
-        --sub-panel-bg: #121212;
-        --sub-panel-inner: #1E1E1E;
-        --input-bg: #1F1F1F;
-        --pill-muted-bg: #242424;
-
-        --fx-text: #F5F5F5;
-        --fx-muted: #9E9E9E;
-        --fx-neg: #FF4D4D;
-        --fx-accent: #FF3333;
-        --fx-pos: #00C853;
-        --fx-warn: #FFCC00;
-        --fx-info: #FFFFFF;
-
-        --fx-badge-dpt-bg: rgba(223, 0, 0, 0.22);
-        --fx-badge-dpt-fg: #FF5252;
-        --fx-badge-fdp-bg: #FFCC00;
-        --fx-badge-fdp-fg: #000000;
-        --fx-badge-info-bg: #2D2D2D;
-        --fx-badge-info-fg: #FFFFFF;
-    }
-
-    @font-face {
-        font-family: 'Presto MM Text Pro';
-        src: url('/assets/PrestoMMTextPro-Bold.otf') format('opentype');
-        font-weight: bold;
-        font-style: normal;
-        font-display: swap;
-    }
-    html {
-        overflow-y: overlay;
-        scroll-behavior: smooth;
-    }
-    html, body {
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        overflow-x: hidden !important;
-    }
-    body, .q-app, .q-table, .q-field, .q-btn, .q-tab {
-        font-family: 'Presto MM Text Pro', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    }
-    body, .q-layout, .q-page-container, .q-page {
-        background: var(--app-bg) !important;
-        color: var(--fx-text) !important;
-    }
-    .nicegui-content { padding: 0 !important; }
-
-    /* Barra de desplazamiento superpuesta y estilizada */
-    ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-        background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-        background: rgba(130, 130, 130, 0.45);
-        border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-        background: #DF0000;
-    }
-
-    /* Cabecera MediaMarkt borde a borde */
-    .q-header {
-        left: 0 !important;
-        right: 0 !important;
-        width: 100vw !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-    .mm-header-red {
-        background-color: #DF0000 !important;
-        color: #FFFFFF !important;
-        width: 100% !important;
-    }
-    .mm-logo-wrap svg {
-        display: block !important;
-        width: 100% !important;
-        height: auto !important;
-    }
-    .mm-circle-btn {
-        width: 38px !important;
-        height: 38px !important;
-        min-width: 38px !important;
-        min-height: 38px !important;
-        border-radius: 9999px !important;
-        background-color: #FFFFFF !important;
-        color: #111111 !important;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.16) !important;
-        transition: transform 0.15s ease, background-color 0.15s ease !important;
-    }
-    .mm-circle-btn:hover {
-        background-color: #F2F2F2 !important;
-        transform: translateY(-1px);
-    }
-
-    /* Botones estilo "> Ver ofertas" */
-    .mm-btn-outline {
-        border: 1.5px solid var(--fx-text) !important;
-        color: var(--fx-text) !important;
-        background-color: transparent !important;
-        border-radius: 8px !important;
-        font-weight: bold !important;
-        transition: all 0.15s ease !important;
-    }
-    .mm-btn-outline:hover {
-        background-color: var(--fx-text) !important;
-        color: var(--app-bg) !important;
-    }
-    .mm-btn-solid {
-        border-radius: 8px !important;
-        font-weight: bold !important;
-        box-shadow: none !important;
-    }
-
-    /* Badges promocionales */
-    .mm-promo-badge {
-        background-color: #FFCC00 !important;
-        color: #000000 !important;
-        font-weight: bold !important;
-    }
-
-    .fx-text { color: var(--fx-text) !important; }
-    .fx-muted { color: var(--fx-muted) !important; }
-    .fx-neg { color: var(--fx-neg) !important; }
-    .fx-accent { color: var(--fx-accent) !important; }
-    .fx-pos { color: var(--fx-pos) !important; }
-    .fx-warn { color: var(--fx-warn) !important; }
-    .fx-info { color: var(--fx-info) !important; }
-
-    /* Tarjetas */
-    .fx-card {
-        background-color: var(--card-bg) !important;
-        border: 1px solid var(--card-border) !important;
-        border-radius: 16px !important;
-        box-shadow: var(--card-shadow) !important;
-        transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
-    }
-    .fx-card:hover {
-        box-shadow: var(--card-shadow-hover) !important;
-    }
-    .mm-kpi-card {
-        border-top: 3px solid #DF0000 !important;
-    }
-    .fx-card-sky { border-color: var(--card-border-sky) !important; }
-    .fx-surface-row {
-        background-color: var(--card-bg) !important;
-        border: 1px solid var(--card-border) !important;
-        border-radius: 12px !important;
-    }
-    .fx-pill-muted {
-        background-color: var(--pill-muted-bg) !important;
-        color: var(--fx-muted) !important;
-    }
-    .fx-row-hover:hover { background-color: var(--row-hover) !important; }
-    .fx-subpanel {
-        background-color: var(--sub-panel-bg) !important;
-        border: 1px solid var(--card-border) !important;
-        border-radius: 12px !important;
-    }
-    .fx-subpanel-inner {
-        background-color: var(--sub-panel-inner) !important;
-        border: 1px solid var(--table-border) !important;
-        border-radius: 10px !important;
-    }
-    .fx-badge-dpt { background-color: var(--fx-badge-dpt-bg); color: var(--fx-badge-dpt-fg); }
-    .fx-badge-fdp { background-color: var(--fx-badge-fdp-bg); color: var(--fx-badge-fdp-fg); }
-    .fx-badge-info { background-color: var(--fx-badge-info-bg); color: var(--fx-badge-info-fg); }
-
-    /* Tablas */
-    .q-table__container {
-        border-radius: 16px !important;
-        overflow: hidden !important;
-        background-color: var(--table-bg) !important;
-        border: 1px solid var(--table-border) !important;
-        box-shadow: var(--card-shadow) !important;
-    }
-    .q-table thead tr { background-color: var(--table-head-bg) !important; }
-    .q-table thead th {
-        font-weight: bold !important;
-        color: var(--fx-text) !important;
-        border-bottom: 2px solid #DF0000 !important;
-    }
-    .q-table tbody td { border-color: var(--table-border) !important; }
-
-    /* Inputs y buscador estilo píldora */
-    .mm-search-pill .q-field__control {
-        border-radius: 9999px !important;
-        background-color: var(--input-bg) !important;
-        border: 1.5px solid var(--card-border) !important;
-    }
-    .mm-search-pill .q-field__control:hover {
-        border-color: #111111 !important;
-    }
-    body.body--dark .mm-search-pill .q-field__control:hover {
-        border-color: #DF0000 !important;
-    }
-    .mm-input .q-field__control {
-        border-radius: 10px !important;
-        background-color: var(--input-bg) !important;
-    }
-
-    /* Uploader estilo MediaMarkt */
-    .q-uploader {
-        border-radius: 16px !important;
-        background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        min-height: 0 !important;
-        overflow: hidden !important;
-    }
-    .q-uploader__header {
-        border-radius: 16px !important;
-        background-color: #DF0000 !important;
-        color: #FFFFFF !important;
-        margin: 0 !important;
-        padding: 12px 20px !important;
-    }
-    .q-uploader__list {
-        background-color: transparent !important;
-        min-height: 0 !important;
-        padding: 10px 12px 12px 12px !important;
-        display: flex !important;
-        flex-direction: column !important;
-        gap: 8px !important;
-    }
-    .q-uploader__list:empty { display: none !important; padding: 0 !important; }
-    .q-uploader__file {
-        background-color: var(--pill-muted-bg) !important;
-        color: var(--fx-text) !important;
-        border: 1px solid var(--card-border) !important;
-        border-left: 4px solid #DF0000 !important;
-        border-radius: 10px !important;
-        padding: 8px 14px !important;
-        min-height: 0 !important;
-        box-shadow: none !important;
-        margin: 0 !important;
-    }
-    .q-uploader__file-header { padding: 0 !important; }
-    .q-uploader__title { font-size: 0.9rem !important; line-height: 1.25 !important; }
-    .q-uploader__subtitle { font-size: 0.75rem !important; color: var(--fx-muted) !important; margin-top: 2px !important; }
-
-    /* Evita parpadeo del scrollbar en listas cortas de checkboxes */
-    .q-expansion-item__content .q-checkbox__inner {
-        overflow: hidden;
-        border-radius: 50%;
-    }
-
-    /* Menú desplegable de módulos Attach */
-    .mm-menu-card {
-        background-color: var(--card-bg) !important;
-        color: var(--fx-text) !important;
-        border: 1px solid var(--card-border) !important;
-        border-radius: 14px !important;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16) !important;
-    }
-
-    /* Pestañas inspiradas en la píldora blanca */
-    .pill-tabs, .pill-tabs .q-tabs__content {
-        overflow: visible !important;
-        flex-wrap: nowrap !important;
-        gap: 4px !important;
-    }
-    .pill-tabs .q-tab {
-        border-radius: 9999px !important;
-        min-height: 36px !important;
-        padding: 0 14px !important;
-        margin: 0 !important;
-        overflow: hidden !important;
-        max-width: 240px !important;
-        color: #FFFFFF !important;
-        opacity: 1 !important;
-        transition:
-            max-width 0.22s ease,
-            padding 0.22s ease,
-            margin 0.22s ease,
-            opacity 0.18s ease,
-            background-color 0.18s ease,
-            color 0.18s ease !important;
-    }
-    .pill-tabs .q-tab__label {
-        font-size: 0.78rem !important;
-        letter-spacing: 0.01em !important;
-        white-space: nowrap !important;
-        text-transform: none !important;
-    }
-    .pill-tabs .q-tab.tab-ticket-oculta,
-    .pill-tabs .q-tab.tab-gestion-oculta,
-    .pill-tabs .q-tab.tab-dpt-oculta {
-        max-width: 0 !important;
-        min-width: 0 !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
-    }
-    .pill-tabs .q-tab:hover {
-        background-color: rgba(0, 0, 0, 0.18) !important;
-    }
-    .pill-tabs .q-tab--active {
-        background-color: #FFFFFF !important;
-        color: #111111 !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
-    }
-    .pill-tabs .q-tab--active:hover {
-        background-color: #FFFFFF !important;
-    }
-    .pill-tabs .q-tab__indicator {
-        display: none !important;
-    }
-</style>
+<link rel="stylesheet" href="/assets/styles.css">
+<script src="/assets/export_attach.js"></script>
 """)
 
 # --- 7. ESTRUCTURA PRINCIPAL DE PÁGINA ---
@@ -1713,16 +1198,7 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     "Ticket Medio Global", "0,00 €", "fx-accent", extra_card="h-full w-full", compacta=True
                 )
 
-            with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-center"):
-                buscador_vendedor = (
-                    ui.input(
-                        placeholder="Buscar vendedor por SAP, nombre o Nº global de ticket...",
-                        on_change=lambda _: actualizar_vista_vendedores(),
-                    )
-                    .props("outlined dense clearable debounce=350")
-                    .classes("w-full md:col-span-3 mm-search-pill")
-                )
-
+            with ui.row().classes("w-full items-center justify-end"):
                 btn_toggle_vendedores = (
                     ui.button(
                         "Venta acumulada por vendedor",
@@ -1730,26 +1206,39 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         on_click=alternar_tabla_vendedores,
                     )
                     .props("flat no-caps")
-                    .classes("w-full md:col-span-1 h-10 text-xs mm-btn-outline px-3")
+                    .classes("h-10 text-xs mm-btn-outline px-4")
                 )
 
-            cols_vendedores = [
-                {"name": "expand", "label": "", "field": "expand", "align": "center", "style": "width: 48px"},
-                {"name": "idVendedor", "label": "Nº Vendedor", "field": "idVendedor", "sortable": True, "align": "left"},
-                {"name": "nombreVendedor", "label": "Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
-                {"name": "num_tickets", "label": "Tickets", "field": "num_tickets", "sortable": True, "align": "right"},
-                {"name": "unidades", "label": "Unidades", "field": "unidades", "sortable": True, "align": "right"},
-                {"name": "ticket_medio", "label": "Ticket Medio (€)", "field": "ticket_medio", "sortable": True, "align": "right"},
-                {"name": "venta_bruta", "label": "Venta Total (€)", "field": "venta_bruta", "sortable": True, "align": "right"},
-            ]
+            # Contenedor desplegable con buscador exclusivo para la venta acumulada
+            with ui.column().classes("w-full gap-3") as contenedor_venta_acumulada:
+                with ui.input(
+                    on_change=lambda _: actualizar_tabla_venta_acumulada(),
+                ).props("outlined dense clearable debounce=300").classes(
+                    "w-full mm-search-pill"
+                ) as buscador_venta_acumulada:
+                    with ui.tooltip(
+                        "Buscar en venta acumulada por SAP, nombre de vendedor o Nº global de ticket..."
+                    ).classes("mm-search-tooltip w-[1392px]"):
+                        pass
 
-            tabla_vendedores = ui.table(
-                columns=cols_vendedores,
-                rows=[],
-                row_key="idVendedor",
-                pagination=25,
-            ).classes("w-full")
-            tabla_vendedores.visible = False
+                cols_vendedores = [
+                    {"name": "expand", "label": "", "field": "expand", "align": "center", "style": "width: 48px"},
+                    {"name": "idVendedor", "label": "Nº Vendedor", "field": "idVendedor", "sortable": True, "align": "left"},
+                    {"name": "nombreVendedor", "label": "Vendedor", "field": "nombreVendedor", "sortable": True, "align": "left"},
+                    {"name": "num_tickets", "label": "Tickets", "field": "num_tickets", "sortable": True, "align": "right"},
+                    {"name": "unidades", "label": "Unidades", "field": "unidades", "sortable": True, "align": "right"},
+                    {"name": "ticket_medio", "label": "Ticket Medio (€)", "field": "ticket_medio", "sortable": True, "align": "right"},
+                    {"name": "venta_bruta", "label": "Venta Total (€)", "field": "venta_bruta", "sortable": True, "align": "right"},
+                ]
+
+                tabla_vendedores = ui.table(
+                    columns=cols_vendedores,
+                    rows=[],
+                    row_key="idVendedor",
+                    pagination=25,
+                ).classes("w-full")
+
+            contenedor_venta_acumulada.visible = False
 
             tabla_vendedores.on("expand_vend", lambda e: expandir_vendedor(int(e.args)))
             tabla_vendedores.on("cargar_mas_tickets", lambda e: cargar_mas_tickets_vendedor(int(e.args)))
@@ -1932,18 +1421,62 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                 "reglas": obtener_reglas_attach(),
                 "filas_cache": [],
                 "checks_vend": {},
+                "meta_vend": {},
                 "uids_por_dpt": {},
+                "expansions_dpt": {},
+                "cards_dpt": {},
                 "sincronizando_checks": False,
             }
             widgets_dpt = {}
 
             with ui.card().classes("w-full fx-card p-4 gap-3"):
-                ui.label("Filtro por Departamento y Trabajadores del archivo:").classes(
-                    "text-xs font-bold fx-muted uppercase tracking-wide"
-                )
+                with ui.row().classes("w-full items-center justify-between flex-wrap gap-3"):
+                    ui.label("Filtro por Departamento y Trabajadores del archivo:").classes(
+                        "text-xs font-bold fx-muted uppercase tracking-wide"
+                    )
+                    with ui.input(
+                        on_change=lambda _: filtrar_checkboxes_attach(),
+                    ).props("outlined dense clearable debounce=200").classes(
+                        "w-full md:w-[430px] mm-search-pill"
+                    ) as buscador_attach_vendedor:
+                        with ui.tooltip(
+                            "Buscar vendedores por nombre, SAP o departamento (separa varios con ',')..."
+                        ).classes("mm-search-tooltip w-[430px]"):
+                            pass
+
                 contenedor_filtros_attach = ui.element("div").classes(
                     "w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-start"
                 )
+
+            def filtrar_checkboxes_attach():
+                """Filtra visualmente los checkboxes de vendedores en Attach (admite varios términos separados por ',')."""
+                raw = str(buscador_attach_vendedor.value or "").strip().lower()
+                terminos = [t.strip() for t in raw.split(",") if t.strip()]
+
+                for dpt_str, uids in attach_state["uids_por_dpt"].items():
+                    coincidencias_dpt = 0
+                    for uid in uids:
+                        chk = attach_state["checks_vend"][uid]
+                        meta = attach_state["meta_vend"][uid]
+                        coincide = (
+                            not terminos
+                            or any(
+                                t in meta["nombre_lower"]
+                                or t in meta["sap_str"]
+                                or t in meta["dpt_lower"]
+                                for t in terminos
+                            )
+                        )
+                        chk.visible = coincide
+                        if coincide:
+                            coincidencias_dpt += 1
+
+                    card_dpt = attach_state["cards_dpt"].get(dpt_str)
+                    exp_dpt = attach_state["expansions_dpt"].get(dpt_str)
+                    if card_dpt is not None:
+                        card_dpt.visible = (coincidencias_dpt > 0) or (not terminos)
+                    if exp_dpt is not None:
+                        exp_dpt.value = bool(terminos and coincidencias_dpt > 0)
 
             def recalcular_cache_attach():
                 attach_state["filas_cache"] = calcular_base_attach_todos(
@@ -1983,21 +1516,14 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                     actualizar_color_attach_kpi(lbl_tot_mc, 0.0, 60.0, 40.0)
                     return
 
-                texto = str(buscador_vendedor.value or "").strip().lower()
                 checks_v = attach_state["checks_vend"]
-
                 filas_visibles = []
                 sp_uds = sp_pro = tb_uds = tb_pro = sw_uds = sw_pro = ar_uds = ar_srv = mc_base = mc_uds = 0
 
+                # La tabla de Attach muestra estrictamente los vendedores marcados con su casilla
                 for fila in cache:
                     chk = checks_v.get(fila["row_uid"])
                     if chk is None or not chk.value:
-                        continue
-                    if texto and (
-                        texto not in fila["sap_str"]
-                        and texto not in fila["nombreVendedor_lower"]
-                        and texto not in fila["departamento_lower"]
-                    ):
                         continue
 
                     filas_visibles.append(fila)
@@ -2069,7 +1595,10 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
             def reconstruir_filtros_attach():
                 contenedor_filtros_attach.clear()
                 attach_state["checks_vend"].clear()
+                attach_state["meta_vend"].clear()
                 attach_state["uids_por_dpt"].clear()
+                attach_state["expansions_dpt"].clear()
+                attach_state["cards_dpt"].clear()
                 widgets_dpt.clear()
 
                 df_m = attach_state["df_maestro"]
@@ -2089,7 +1618,8 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
                         val_inicial = True if activos_cnt == total_cnt else (False if activos_cnt == 0 else None)
 
                         uids_dpt = []
-                        with ui.card().classes("w-full fx-subpanel-inner p-2.5 gap-1"):
+                        with ui.card().classes("w-full fx-subpanel-inner p-2.5 gap-1") as card_dpt:
+                            attach_state["cards_dpt"][dpt_str] = card_dpt
                             chk_dpt = ui.checkbox(
                                 f"{dpt_str} ({total_cnt})",
                                 value=val_inicial,
@@ -2099,20 +1629,29 @@ with ui.tab_panels(tabs, value=tab_inicio).props("animated keep-alive").classes(
 
                             with ui.expansion("Trabajadores", icon="people").props(
                                 "dense header-class='text-xs fx-muted px-1'"
-                            ).classes("w-full"):
+                            ).classes("w-full") as exp_dpt:
+                                attach_state["expansions_dpt"][dpt_str] = exp_dpt
                                 with ui.column().classes("w-full gap-0.5 pl-1 pr-1 py-1 max-h-48 overflow-y-auto overflow-x-hidden"):
                                     for _, vend in grp_dpt.iterrows():
-                                        uid = str(int(vend["idSAP"]))
+                                        sap_int = int(vend["idSAP"])
+                                        uid = str(sap_int)
+                                        nom_str = str(vend["nombreVendedor"])
                                         uids_dpt.append(uid)
                                         chk_v = ui.checkbox(
-                                            f"{vend['nombreVendedor']} ({int(vend['idSAP'])})",
+                                            f"{nom_str} ({sap_int})",
                                             value=bool(vend["activo"] == 1),
                                             on_change=lambda _, d=dpt_str: al_cambiar_check_vendedor(d),
                                         ).props("dense size=xs color=primary").classes("w-full text-xs fx-text")
                                         attach_state["checks_vend"][uid] = chk_v
+                                        attach_state["meta_vend"][uid] = {
+                                            "nombre_lower": nom_str.lower(),
+                                            "sap_str": uid,
+                                            "dpt_lower": dpt_str.lower(),
+                                        }
 
                         attach_state["uids_por_dpt"][dpt_str] = uids_dpt
 
+                filtrar_checkboxes_attach()
                 recalcular_cache_attach()
 
             reconstruir_filtros_attach()
@@ -2748,6 +2287,7 @@ if __name__ in {"__main__", "__mp_main__"}:
     try:
         ui.run(
             title="Analizador DPT × FDP",
+            favicon=str(ASSETS_DIR / "app_icon.ico"),
             native=True,
             reload=False,
             window_size=(1320, 860),
