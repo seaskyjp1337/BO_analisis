@@ -1,7 +1,7 @@
 # AI-SLOP WORK ORDER
 format: ai-slop-work-order/2 markdown work order | records ai-slop-report/1 | tool ai-slop-detector 3.20.0 | engine analysis-cache-v57
-target: BO_analisis-main | files 5 | score 0.0 CLEAN (pattern channel only)
-items: 0 | work order 0 | backlog 0
+target: BO_analisis-main | files 5 | score 1.6 CLEAN (pattern channel only)
+items: 1 | work order 1 | backlog 0
 ruleset: ai-slop-work-order-rules/2 2.3.0 sha256:af839a4c187797c2b51da1ac69c81a30c5afb7872ed55f36d42bbb8161d51761
 mode: auditor
 
@@ -50,8 +50,8 @@ A-02 judge each item TP, FP or UNSURE with the evidence shown, and say what more
 ## MEASUREMENT [FACT]
 | channel | state | denominator |
 |---|---|---|
-| pattern | COMPLETE | 5 files; 0 findings (critical 0 high 0 medium 0 low 0) |
-| hollow | MEASURED | 55 functions; 26 not decidable (open_call 26, context_manager 15) |
+| pattern | COMPLETE | 5 files; 1 findings (critical 0 high 0 medium 1 low 0) |
+| hollow | MEASURED | 71 functions; 35 not decidable (open_call 35, context_manager 20) |
 | claims | MEASURED | 0 docstring promises; supported 0, delegated 0, undecided 0, contradicted 0 (candidates 0, merged 0), not evaluated 0, unmeasured 0 |
 
 [NULL] review candidates: 0 in the measured channels
@@ -59,13 +59,50 @@ A-02 judge each item TP, FP or UNSURE with the evidence shown, and say what more
 
 ## RULES [NORM]
 VERIFY question per rule (an item block names its rule):
+- god_function: Does the function do more than one job? ACK if it splits into named steps with the same behavior; REJECT if it is one job laid out flat (a table, a dispatch, a fixed sequence).
 
 ## FILES [FACT]
 bound_to per file: the SHA-256 of the bytes the scan analyzed; binding MATCH, VOID HOLD (the file changed after the scan) or MISSING HOLD (no scan-time hash); an item names its file's row
+- B01 binding:MATCH sha256:6eb3a68d630c2f5c4fce04d5c4b368316e5e40865849cb3773505c74b4e18302 file:app.py
 
 ## WORK-ORDER
 order: critical, high, review candidates, medium, low; within each, the items of one family together (same kind, rule, severity, fix, channel and evidence shape)
 grouping: display only: every item keeps its own block, its own verdict and its own response line
+
+### G01 FINDING god_function medium | items 1
+family [FACT]: same kind, rule, severity, fix, channel and evidence shape: God function <n>: <d> logic lines (limit <d>)
+channel [FACT]: COMPLETE
+fix [DERIVED]: Break into smaller single-responsibility functions. Each function should do one thing and fit on one screen.
+
+#### W01 Fa23d3b756bca FINDING god_function medium
+at [FACT]: app.py:1969
+locator [FACT]: (the symbol itself) semantic_key=b2a523139852f739 cause_key=d644aa7758bacff7
+bound_to [FACT]: B01 (the file is the content the scan analyzed)
+evidence [FACT]: God function 'refrescar_tabla_attach': 54 logic lines (limit 50)
+span [FACT]: app.py:1969-2037 `refrescar_tabla_attach`
+```python
+1969|             def refrescar_tabla_attach():
+1970|                 cache = attach_state["filas_cache"]
+1971|                 if not cache:
+1972|                     tabla_attach.rows = []
+1973|                     tabla_attach.update()
+1974|                     lbl_tot_sp.text = "0 / 0 (0,0%)"
+1975|                     actualizar_color_attach_kpi(lbl_tot_sp, 0.0, 80.0, 60.0)
+1976|                     lbl_tot_tb.text = "0 / 0 (0,0%)"
+1977|                     actualizar_color_attach_kpi(lbl_tot_tb, 0.0, 60.0, 40.0)
+1978|                     lbl_tot_sw.text = "0 / 0 (0,0%)"
+1979|                     actualizar_color_attach_kpi(lbl_tot_sw, 0.0, 60.0, 40.0)
+1980|                     lbl_tot_ar.text = "0 / 0 (0,0%)"
+1981|                     actualizar_color_attach_kpi(lbl_tot_ar, 0.0, 60.0, 40.0)
+1982|                     lbl_tot_mc.text = "0 / 0 (0,0%)"
+1983|                     actualizar_color_attach_kpi(lbl_tot_mc, 0.0, 60.0, 40.0)
+1984|                     return
+1985| 
+1986|                 texto = str(buscador_vendedor.value or "").strip().lower()
+1987|                 checks_v = attach_state["checks_vend"]
+1988| 
+    | ... lines 1989-2037 not shown (read app.py:1969-2037)
+```
 
 ## BACKLOG
 same contract; open the file and work the item as a WORK-ORDER block; its semantic_key and cause_key are in the JSON Lines (--format ai)
