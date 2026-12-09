@@ -7,12 +7,25 @@ from core.db_manager import (
     registrar_vendedores_nuevos,
 )
 
+_COLUMNAS_BO_ESPERADAS = {
+    "Nº vendedor",
+    "Nº global (unico)",
+    "article number",
+    "article name",
+    "product group Id",
+    "product group",
+    "Ctd",
+    "VK-Brutto",
+}
+
+
 def _limpiar_codigo(serie: pd.Series) -> pd.Series:
     return (
         serie.astype(str)
         .str.strip()
         .str.replace(r"\.0$", "", regex=True)
     )
+
 
 def _extraer_rango_fechas(serie_fechas: pd.Series) -> str:
     fechas_validas = serie_fechas.dropna()
@@ -23,17 +36,73 @@ def _extraer_rango_fechas(serie_fechas: pd.Series) -> str:
     f_fin = fechas_validas.max().strftime("%d/%m/%Y")
     return f_ini if f_ini == f_fin else f"{f_ini} - {f_fin}"
 
+
+def _leer_todas_las_hojas_excel(contenido: bytes, engine: str) -> pd.DataFrame:
+    hojas_dict = pd.read_excel(io.BytesIO(contenido), sheet_name=None, header=None, engine=engine)
+    if not hojas_dict:
+        raise ValueError("El archivo Excel no contiene hojas.")
+
+    hojas_items = list(hojas_dict.items())
+    _, df_primera = hojas_items[0]
+
+    # Detectar en qué fila de la primera hoja está la cabecera (habitualmente fila 2 -> índice 1, o fila 1 -> índice 0)
+    fila_hdr = None
+    for idx in range(min(5, len(df_primera))):
+        valores = {str(c).strip() for c in df_primera.iloc[idx].tolist() if pd.notna(c)}
+        if _COLUMNAS_BO_ESPERADAS.issubset(valores):
+            fila_hdr = idx
+            break
+
+    if fila_hdr is None:
+        raise ValueError(
+            "La primera hoja del archivo Excel no contiene la estructura esperada del informe BO."
+        )
+
+    # Nombres únicos para columnas vacías (ej. columna A en blanco) para que pandas no duplique etiquetas
+    cabeceras = [
+        str(c).strip() if pd.notna(c) else f"_col_vacia_{i}"
+        for i, c in enumerate(df_primera.iloc[fila_hdr].tolist())
+    ]
+    num_cols = len(cabeceras)
+
+    partes: list[pd.DataFrame] = []
+
+    # 1. Datos de la primera hoja (debajo de la cabecera)
+    df_datos_1 = df_primera.iloc[fila_hdr + 1 :].copy()
+    df_datos_1.columns = cabeceras
+    partes.append(df_datos_1)
+
+    # 2. Resto de hojas: datos desde la fila 1 (índice 0) heredando las cabeceras de la hoja 1
+    for nombre_hoja, df_extra in hojas_items[1:]:
+        if df_extra.empty:
+            continue
+        if df_extra.shape[1] < num_cols:
+            raise ValueError(
+                f"La hoja '{nombre_hoja}' tiene menos columnas ({df_extra.shape[1]}) que la primera ({num_cols})."
+            )
+        df_extra = df_extra.iloc[:, :num_cols].copy()
+        df_extra.columns = cabeceras
+        partes.append(df_extra)
+
+    df_total = pd.concat(partes, ignore_index=True)
+    df_total = df_total.dropna(how="all")
+
+    if df_total.empty:
+        raise ValueError("No se encontraron registros válidos en el archivo Excel.")
+
+    return df_total
+
+
 def procesar_bo(contenido: bytes, nombre_archivo: str) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     nombre_lower = nombre_archivo.lower()
 
     if nombre_lower.endswith(".csv"):
         df_bo = pd.read_csv(io.BytesIO(contenido), sep=None, engine="python")
+        df_bo.columns = df_bo.columns.astype(str).str.strip()
     elif nombre_lower.endswith(".xls"):
-        df_bo = pd.read_excel(io.BytesIO(contenido), sheet_name=0, header=1, engine="xlrd")
+        df_bo = _leer_todas_las_hojas_excel(contenido, engine="xlrd")
     else:
-        df_bo = pd.read_excel(io.BytesIO(contenido), sheet_name=0, header=1, engine="openpyxl")
-
-    df_bo.columns = df_bo.columns.astype(str).str.strip()
+        df_bo = _leer_todas_las_hojas_excel(contenido, engine="openpyxl")
 
     # Filtrar filas válidas de product group Id (Columna H)
     df_bo = df_bo[df_bo["product group Id"].notna()].copy()
