@@ -1,11 +1,11 @@
-window.exportarTablaAttachPortapapeles = async function (logoDataUrl, esOscuro) {
+window.exportarTablaPortapapeles = async function (containerId, logoDataUrl, esOscuro) {
     try {
         if (typeof html2canvas === 'undefined') {
             return { ok: false, msg: 'No se pudo cargar html2canvas en el navegador.' };
         }
-        const wrapper = document.getElementById('tabla-attach-export');
+        const wrapper = document.getElementById(containerId);
         if (!wrapper) {
-            return { ok: false, msg: 'No se encontró la tabla de Attach.' };
+            return { ok: false, msg: 'No se encontró la tabla a exportar.' };
         }
         const tableEl = wrapper.querySelector('table.q-table') || wrapper.querySelector('table');
         if (!tableEl || tableEl.querySelectorAll('tbody tr').length === 0) {
@@ -20,10 +20,14 @@ window.exportarTablaAttachPortapapeles = async function (logoDataUrl, esOscuro) 
         const borderColor = esOscuro ? '#2A2A2A' : '#E6E6E6';
         const textColor = esOscuro ? '#F5F5F5' : '#111111';
 
-        const rect = tableEl.getBoundingClientRect();
-        const anchoTabla = Math.ceil(Math.max(tableEl.scrollWidth, rect.width));
+        const esTablaBeneficio = containerId === 'tabla-beneficio-export';
+        const primeraCol = esTablaBeneficio ? tableEl.querySelector('thead tr th:first-child') : null;
+        const anchoColDesplegable = primeraCol ? primeraCol.getBoundingClientRect().width : 0;
 
-        // Medimos las dimensiones reales de cada píldora (Departamento y SAP) antes de clonar
+        const rect = tableEl.getBoundingClientRect();
+        const anchoTabla = Math.ceil(Math.max(tableEl.scrollWidth, rect.width) - anchoColDesplegable);
+
+        // Medimos las dimensiones reales de cada píldora antes de clonar
         const origBadges = Array.from(tableEl.querySelectorAll('.fx-badge-dpt, .fx-badge-info'));
         const badgeMetrics = origBadges.map((el) => {
             const r = el.getBoundingClientRect();
@@ -52,6 +56,16 @@ window.exportarTablaAttachPortapapeles = async function (logoDataUrl, esOscuro) 
         clone.style.width = anchoTabla + 'px';
         clone.style.margin = '0';
         clone.style.backgroundColor = bgColor;
+
+        // En Beneficio x Vendedor quitamos la primera columna (botón desplegable) y sus subfilas de detalle
+        if (esTablaBeneficio) {
+            clone.querySelectorAll('tbody tr.bg-transparent').forEach((subTr) => subTr.remove());
+            clone.querySelectorAll('tr').forEach((tr) => {
+                if (tr.children.length > 0) {
+                    tr.children[0].remove();
+                }
+            });
+        }
 
         // Corregimos el alineado vertical de las píldoras en el clon para evitar desfase en html2canvas
         const cloneBadges = clone.querySelectorAll('.fx-badge-dpt, .fx-badge-info');
@@ -161,4 +175,9 @@ window.exportarTablaAttachPortapapeles = async function (logoDataUrl, esOscuro) 
     } catch (err) {
         return { ok: false, msg: String(err && err.message ? err.message : err) };
     }
+};
+
+// Alias retrocompatible
+window.exportarTablaAttachPortapapeles = function (logoDataUrl, esOscuro) {
+    return window.exportarTablaPortapapeles('tabla-attach-export', logoDataUrl, esOscuro);
 };
