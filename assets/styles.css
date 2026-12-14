@@ -320,6 +320,28 @@ body.body--dark .mm-search-tooltip {
     border-color: #DF0000 !important;
 }
 
+.mm-tooltip-wide {
+    width: 1392px;
+}
+
+.mm-tooltip-md {
+    width: 430px;
+}
+
+/* Notificación con GIF extraída de estilos inline */
+.mm-notify-toast {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.mm-notify-gif {
+    height: 44px;
+    width: auto;
+    object-fit: contain;
+    border-radius: 10px;
+}
+
 /* Uploader estilo MediaMarkt */
 .q-uploader {
     border-radius: 16px !important;

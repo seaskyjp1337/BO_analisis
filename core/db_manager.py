@@ -1,7 +1,9 @@
 import shutil
 import sqlite3
 import sys
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterable
 import pandas as pd
 
 if getattr(sys, "frozen", False):
@@ -18,10 +20,23 @@ else:
     DB_PATH = DATA_DIR / "maestro_ventas.db"
 
 
-def _conectar() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+@contextmanager
+def _conectar():
+    """Abre conexión SQLite optimizada con WAL, claves foráneas y commit/rollback único."""
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA temp_store = MEMORY")
+        conn.execute("PRAGMA cache_size = -16000")
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _migrar_vendedor_departamento_si_procede(conn: sqlite3.Connection) -> None:
@@ -62,7 +77,7 @@ def _migrar_vendedor_departamento_si_procede(conn: sqlite3.Connection) -> None:
 
 
 def inicializar_bd():
-    """Asegura las tablas base y las de Attach por departamento."""
+    """Asegura las tablas base y las de Attach por departamento en una sola transacción."""
     with _conectar() as conn:
         conn.execute(
             """
@@ -145,6 +160,10 @@ def inicializar_bd():
             )
             """
         )
+
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_catalogo_dpt ON catalogo_fdp(dpt)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_articulo_fdp ON articulo(fdp)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_vendedor_dpt ON vendedor_departamento(departamento)")
 
         # Migra automáticamente si la tabla venía del esquema antiguo con columna 'id'
         _migrar_vendedor_departamento_si_procede(conn)
@@ -474,6 +493,48 @@ def registrar_vendedores_nuevos(ids_vendedor: list[int]):
         )
 
 
+def guardar_vendedores_lote(vendedores: Iterable[tuple[int, str, str, int]]) -> None:
+    """Inserta en lote vendedores nuevos en 'vendedor_departamento' y 'vendedor' en 1 sola transacción."""
+    lote = [
+        (
+            int(sap),
+            str(nom or f"VENDEDOR {int(sap)}").strip(),
+            str(dpt or "OTROS").strip().upper(),
+            int(activo),
+        )
+        for sap, nom, dpt, activo in vendedores
+        if sap is not None and pd.notna(sap)
+    ]
+    if not lote:
+        return
+
+    with _conectar() as conn:
+        dpts_extra = {(dpt, 50) for _, _, dpt, _ in lote if dpt != "OTROS"}
+        if dpts_extra:
+            conn.executemany(
+                "INSERT OR IGNORE INTO departamentos_vendedor (nombre, orden) VALUES (?, ?)",
+                list(dpts_extra),
+            )
+
+        conn.executemany(
+            """
+            INSERT INTO vendedor_departamento (idSAP, nombreVendedor, departamento, activo)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(idSAP) DO NOTHING
+            """,
+            lote,
+        )
+
+        conn.executemany(
+            """
+            INSERT INTO vendedor (idVendedor, nombreVendedor)
+            VALUES (?, ?)
+            ON CONFLICT(idVendedor) DO NOTHING
+            """,
+            [(sap, nom) for sap, nom, _, _ in lote],
+        )
+
+
 def guardar_vendedor_departamento(id_sap: int, nombre_vendedor: str, departamento: str, activo: int = 1) -> None:
     """Inserta o actualiza un vendedor (idSAP único) y su departamento asignado en la base de datos."""
     sap = int(id_sap)
@@ -519,18 +580,19 @@ def eliminar_vendedor_departamento(id_sap: int) -> None:
         conn.execute("DELETE FROM vendedor WHERE idVendedor = ?", (sap,))
 
 
-def guardar_articulos_lote(articulos: list[tuple[str, str, int]]):
-    """Inserta o actualiza en lote los artículos (idArticulo, nombreArticulo, fdp) cuya FDP exista en catalogo_fdp."""
-    if not articulos:
+def guardar_articulos_lote(articulos: Iterable[tuple[str, str, int]]) -> None:
+    """Inserta o actualiza en lote los artículos (idArticulo, nombreArticulo, fdp) en 1 sola transacción."""
+    lote_bruto = list(articulos)
+    if not lote_bruto:
         return
     with _conectar() as conn:
         fdps_validas = {
             r[0] for r in conn.execute("SELECT fdp FROM catalogo_fdp").fetchall()
         }
         filtrados = [
-            (str(cod).strip(), str(nom).strip(), int(fdp))
-            for cod, nom, fdp in articulos
-            if int(fdp) in fdps_validas and str(cod).strip()
+            (str(cod).strip(), str(nom or "").strip(), int(fdp))
+            for cod, nom, fdp in lote_bruto
+            if pd.notna(fdp) and int(fdp) in fdps_validas and str(cod or "").strip()
         ]
         if filtrados:
             conn.executemany(
