@@ -343,8 +343,8 @@ SLOT_CELDA_BENEFICIO_COMPACTA = """
         <span class="text-xs font-semibold opacity-85">({{ props.row.pct_beneficio_txt }})</span>
     </div>
     <div class="text-[11px] fx-muted font-medium">
-        Cash: <span class="fx-accent font-semibold">{{ props.row.venta_g_cash_txt }}</span> ·
-        Bill: <span class="fx-info font-semibold">{{ props.row.venta_g_billing_txt }}</span>
+        Cash: <span class="fx-text font-semibold">{{ props.row.venta_g_cash_txt }}</span> ·
+        Bill: <span class="fx-text font-semibold">{{ props.row.venta_g_billing_txt }}</span>
     </div>
 </q-td>
 """
@@ -361,7 +361,7 @@ SLOT_TABLA_BO = """
             round
             dense
             flat
-            class="fx-neg"
+            class="fx-muted"
             @click.stop="props.expand = !props.expand; if (props.expand) $parent.$emit('expand_dpt', props.row.DPT)"
             :icon="props.expand ? 'expand_less' : 'expand_more'"
         />
@@ -416,7 +416,7 @@ SLOT_TABLA_BO = """
                                     round
                                     dense
                                     flat
-                                    class="fx-accent"
+                                    class="fx-muted"
                                     @click.stop="$parent.$emit('expand_fdp', [props.row.DPT, fdp.FDP])"
                                     :icon="fdp._open ? 'expand_less' : 'expand_more'"
                                 />
@@ -452,7 +452,7 @@ SLOT_TABLA_BO = """
                                                 :key="art.idArticulo"
                                                 class="border-b border-black/5 dark:border-white/5 last:border-0 fx-row-hover"
                                             >
-                                                <td class="py-1.5 px-2 font-bold fx-accent">{{ art.idArticulo }}</td>
+                                                <td class="py-1.5 px-2 font-bold fx-text">{{ art.idArticulo }}</td>
                                                 <td class="py-1.5 px-2 fx-text">{{ art.nombreArticulo }}</td>
                                                 <td class="py-1.5 px-2 text-right fx-text">{{ art.operaciones_txt }}</td>
                                                 <td :class="['py-1.5 px-2 text-right', art.unidades < 0 ? 'fx-neg font-bold' : 'fx-text']">{{ art.unidades_txt }}</td>
@@ -471,66 +471,6 @@ SLOT_TABLA_BO = """
 </q-tr>
 """
 
-SLOT_DETALLE_TICKETS_VENDEDOR = """
-<q-tr v-if="props.expand" :props="props" class="bg-transparent">
-    <q-td colspan="100%" class="p-2">
-        <div class="mx-6 my-1 p-4 fx-subpanel-inner max-h-96 overflow-y-auto">
-            <div v-if="!props.row._loaded" class="text-xs fx-muted py-2">Cargando tickets...</div>
-            <template v-else-if="props.row.tickets_visibles.length === 0">
-                <div class="text-xs fx-muted py-2">Este vendedor no tiene tickets en el periodo seleccionado.</div>
-            </template>
-            <template v-else>
-                <table class="w-full text-sm border-collapse">
-                    <thead>
-                        <tr class="text-xs fx-muted border-b border-black/10 dark:border-white/10">
-                            <th class="text-left py-2 px-2">Nº Global Ticket (clic para ver desglose)</th>
-                            <th class="text-left py-2 px-2 w-32">Fecha</th>
-                            <th class="text-right py-2 px-2 w-28">Artículos</th>
-                            <th class="text-right py-2 px-2 w-28">Unidades</th>
-                            <th class="text-right py-2 px-2 w-36">Total Ticket (€)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="t in props.row.tickets_visibles"
-                            :key="t.ticket_unico"
-                            class="border-b border-black/5 dark:border-white/5 last:border-0 fx-row-hover"
-                        >
-                            <td class="py-2 px-2">
-                                <a
-                                    href="javascript:void(0)"
-                                    @click.stop="$parent.$emit('ver_ticket', t.ticket_unico)"
-                                    class="inline-block px-2.5 py-0.5 rounded-full fx-badge-info font-mono text-xs"
-                                >
-                                    {{ t.ticket_unico }}
-                                </a>
-                            </td>
-                            <td class="py-2 px-2 fx-text">{{ t.fecha }}</td>
-                            <td class="py-2 px-2 text-right fx-text">{{ t.num_articulos }}</td>
-                            <td :class="['py-2 px-2 text-right', t.unidades < 0 ? 'fx-neg font-bold' : 'fx-text']">{{ t.unidades_txt }}</td>
-                            <td :class="['py-2 px-2 text-right font-bold', t.venta_bruta < 0 ? 'fx-neg' : 'fx-pos']">{{ t.venta_bruta_txt }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div v-if="props.row.total_tickets_vend > props.row.tickets_visibles.length" class="pt-3 flex items-center justify-between text-xs">
-                    <span class="fx-muted">
-                        Mostrando {{ props.row.tickets_visibles.length }} de {{ props.row.total_tickets_vend }} tickets (ordenados por importe)
-                    </span>
-                    <q-btn
-                        size="sm"
-                        unelevated
-                        color="primary"
-                        no-caps
-                        label="Cargar 100 tickets más"
-                        @click.stop="$parent.$emit('cargar_mas_tickets', props.row.idSAP)"
-                    />
-                </div>
-            </template>
-        </div>
-    </q-td>
-</q-tr>
-"""
-
 SLOT_ACCIONES_VENDEDOR = """
 <q-td key="acciones" :props="props" class="text-center">
     <div class="inline-flex items-center gap-1">
@@ -541,7 +481,7 @@ SLOT_ACCIONES_VENDEDOR = """
             no-caps
             icon="edit"
             label="Editar"
-            class="fx-accent font-bold px-2"
+            class="fx-text font-bold px-2"
             @click.stop="$parent.$emit('editar_vend', props.row)"
         />
         <q-btn
@@ -585,6 +525,7 @@ def main_page():
         "gestion_dpt_abierta": False,
         "tab_gestion_dpt_visible": False,
         "otros_vend_expandido": True,
+        "filtros_dpt_expandido": False,
         "saps_eliminados": set(),
     }
 
@@ -741,7 +682,7 @@ def main_page():
         kpi_bo_beneficio.text = formatear_euros(total_beneficio)
         actualizar_color_kpi(kpi_bo_beneficio, total_beneficio, "fx-pos")
         kpi_bo_pct_beneficio.text = formatear_pct(pct_beneficio)
-        actualizar_color_kpi(kpi_bo_pct_beneficio, pct_beneficio, "fx-accent")
+        actualizar_color_kpi(kpi_bo_pct_beneficio, pct_beneficio, "fx-text")
 
     def actualizar_vista():
         df = estado["df_fecha"]
@@ -752,7 +693,7 @@ def main_page():
             actualizar_color_kpi(kpi_venta, 0.0, "fx-pos")
             actualizar_kpis_beneficio_bo(0.0)
             kpi_bo_ticket_medio.text = "0,00 €"
-            actualizar_color_kpi(kpi_bo_ticket_medio, 0.0, "fx-accent")
+            actualizar_color_kpi(kpi_bo_ticket_medio, 0.0, "fx-text")
             kpi_fdps.text = f"0 / {len(estado['sin_asignar'])}"
             return
 
@@ -792,7 +733,7 @@ def main_page():
         actualizar_color_kpi(kpi_venta, venta_total, "fx-pos")
         actualizar_kpis_beneficio_bo(venta_total)
         kpi_bo_ticket_medio.text = formatear_euros(ticket_medio_bo)
-        actualizar_color_kpi(kpi_bo_ticket_medio, ticket_medio_bo, "fx-accent")
+        actualizar_color_kpi(kpi_bo_ticket_medio, ticket_medio_bo, "fx-text")
         kpi_fdps.text = f"{df_f['FDP'].nunique() if not df_f.empty else 0} / {len(estado['sin_asignar'])}"
 
     def expandir_departamento(dpt_cod: int):
@@ -880,7 +821,7 @@ def main_page():
             kpi_vend_venta.text = "0,00 €"
             actualizar_color_kpi(kpi_vend_venta, 0.0, "fx-pos")
             kpi_vend_medio.text = "0,00 €"
-            actualizar_color_kpi(kpi_vend_medio, 0.0, "fx-accent")
+            actualizar_color_kpi(kpi_vend_medio, 0.0, "fx-text")
             refrescar_tabla_attach()
             return
 
@@ -893,7 +834,7 @@ def main_page():
         kpi_vend_venta.text = formatear_euros(total_venta)
         actualizar_color_kpi(kpi_vend_venta, total_venta, "fx-pos")
         kpi_vend_medio.text = formatear_euros(ticket_medio_global)
-        actualizar_color_kpi(kpi_vend_medio, ticket_medio_global, "fx-accent")
+        actualizar_color_kpi(kpi_vend_medio, ticket_medio_global, "fx-text")
 
         refrescar_tabla_attach()
 
@@ -984,7 +925,7 @@ def main_page():
         lbl_ticket_fecha.text = "-"
         lbl_ticket_vendedor.text = "-"
         lbl_ticket_uds.text = "0"
-        actualizar_color_kpi(lbl_ticket_uds, 0, "fx-accent")
+        actualizar_color_kpi(lbl_ticket_uds, 0, "fx-text")
         lbl_ticket_total.text = "0,00 €"
         actualizar_color_kpi(lbl_ticket_total, 0.0, "fx-pos")
         if tabla_ticket_detalle.rows:
@@ -1017,7 +958,7 @@ def main_page():
         lbl_ticket_fecha.text = extraer_fecha_ticket(ticket_limpio)
         lbl_ticket_vendedor.text = f"{primera['idVendedor']} - {primera['nombreVendedor']}"
         lbl_ticket_uds.text = formatear_entero(uds_ticket)
-        actualizar_color_kpi(lbl_ticket_uds, uds_ticket, "fx-accent")
+        actualizar_color_kpi(lbl_ticket_uds, uds_ticket, "fx-text")
         lbl_ticket_total.text = formatear_euros(total_ticket)
         actualizar_color_kpi(lbl_ticket_total, total_ticket, "fx-pos")
 
@@ -1141,7 +1082,7 @@ def main_page():
             )
             for row in df_999.itertuples(index=False):
                 fdp_cod, fdp_nom = int(row.FDP), str(row.NOMBRE_FDP)
-                with ui.row().classes("w-full items-center gap-3 fx-surface-row px-4 py-3 rounded-2xl shadow-sm"):
+                with ui.row().classes("w-full items-center gap-3 fx-surface-row px-4 py-3 shadow-sm"):
                     ui.badge(str(fdp_cod)).classes("mm-promo-badge font-bold px-3 py-1 rounded-full")
                     ui.label(fdp_nom).classes("flex-1 font-medium fx-text")
                     sel_nuevo_dpt = (
@@ -1422,8 +1363,8 @@ def main_page():
 
                     kpi_venta = _tarjeta_kpi("Venta Bruta Total", "0,00 €", "fx-pos")
                     kpi_bo_beneficio = _tarjeta_kpi("Beneficio Generado", "0,00 €", "fx-pos")
-                    kpi_bo_pct_beneficio = _tarjeta_kpi("% Beneficio / Venta", "0,00%", "fx-accent")
-                    kpi_bo_ticket_medio = _tarjeta_kpi("Ticket Medio Global", "0,00 €", "fx-accent")
+                    kpi_bo_pct_beneficio = _tarjeta_kpi("% Beneficio / Venta", "0,00%", "fx-text")
+                    kpi_bo_ticket_medio = _tarjeta_kpi("Ticket Medio Global", "0,00 €", "fx-text")
 
                 with ui.row().classes("w-full gap-4 items-center"):
                     sel_dpt = (
@@ -1462,22 +1403,22 @@ def main_page():
         # PESTAÑA 3: ANÁLISIS POR VENDEDOR (TABLA ÚNICA COMPACTA)
         with ui.tab_panel(tab_vendedor).classes("p-0"):
             with contenedor_tab("gap-4"):
-                # 1. TARJETAS KPI SUPERIORES
+                # 1. TARJETAS KPI SUPERIORES (JERARQUÍA NEUTRA + VERDE PARA INGRESOS/BENEFICIO)
                 with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-stretch"):
                     kpi_vend_venta = _tarjeta_kpi(
                         "Venta Total Vendedores", "0,00 €", "fx-pos", extra_card="h-full w-full", compacta=True
                     )
                     kpi_vend_tickets = _tarjeta_kpi(
-                        "Tickets Generados", "0", "fx-warn", extra_card="h-full w-full", compacta=True
+                        "Tickets Generados", "0", "fx-text", extra_card="h-full w-full", compacta=True
                     )
                     kpi_vend_medio = _tarjeta_kpi(
-                        "Ticket Medio Global", "0,00 €", "fx-accent", extra_card="h-full w-full", compacta=True
+                        "Ticket Medio Global", "0,00 €", "fx-text", extra_card="h-full w-full", compacta=True
                     )
                     kpi_vend_beneficio = _tarjeta_kpi(
                         "Beneficio Generado", "0,00 €", "fx-pos", extra_card="h-full w-full", compacta=True
                     )
 
-                # 2. FILTRO COMPARTIDO POR DEPARTAMENTO Y TRABAJADORES DEL ARCHIVO
+                # 2. FILTRO COMPACTO Y COLAPSABLE POR DEPARTAMENTO Y TRABAJADORES
                 attach_state = {
                     "df_maestro": obtener_maestro_vendedores_activos_archivo(),
                     "dpts_vendedor": obtener_departamentos_vendedor(),
@@ -1492,37 +1433,59 @@ def main_page():
                 }
                 widgets_dpt = {}
 
-                with ui.card().classes("w-full fx-card p-4 gap-3"):
+                def alternar_panel_departamentos():
+                    estado["filtros_dpt_expandido"] = not estado["filtros_dpt_expandido"]
+                    abierto = estado["filtros_dpt_expandido"]
+                    contenedor_filtros_attach.visible = abierto
+                    btn_toggle_dpts.props(f"icon={'expand_less' if abierto else 'expand_more'}")
+
+                with ui.card().classes("w-full fx-card px-4 py-3 gap-2.5"):
                     with ui.row().classes("w-full items-center justify-between flex-wrap gap-3"):
-                        ui.label("Filtro por Departamento y Trabajadores del archivo:").classes(
-                            "text-xs font-bold fx-muted uppercase tracking-wide"
-                        )
+                        with ui.row().classes("items-center gap-2.5 flex-wrap"):
+                            btn_toggle_dpts = (
+                                ui.button(
+                                    icon="expand_more",
+                                    on_click=alternar_panel_departamentos,
+                                )
+                                .props("flat dense round size=sm")
+                                .classes("fx-text")
+                                .tooltip("Mostrar u ocultar el listado de departamentos")
+                            )
+                            ui.label("Departamentos:").classes(
+                                "text-xs font-bold fx-muted uppercase tracking-wide"
+                            )
+                            lbl_resumen_dpts = ui.label("Sin datos cargados").classes(
+                                "text-xs font-bold fx-text fx-pill-muted px-3 py-1 rounded-full"
+                            )
+
                         with ui.row().classes("items-center gap-2 flex-wrap"):
                             with ui.input(
+                                placeholder="Buscar vendedor, SAP o dpt...",
                                 on_change=lambda _: filtrar_checkboxes_attach(),
                             ).props("outlined dense clearable debounce=200").classes(
-                                "w-full md:w-[340px] mm-search-pill"
+                                "w-64 sm:w-80 mm-search-pill"
                             ) as buscador_attach_vendedor:
                                 ui.tooltip(
-                                    "Buscar vendedores por nombre, SAP o departamento (separa varios con ',')..."
-                                ).classes("mm-search-tooltip mm-tooltip-md")
+                                    "Separa varios términos con ',' (ej. INFORMATICA, 56937)"
+                                ).classes("mm-search-tooltip")
 
                             ui.button(
-                                "Activar todos",
+                                "Todos",
                                 icon="check_box",
                                 on_click=lambda: cambiar_todos_attach(True),
-                            ).props("flat color=positive no-caps").classes("font-bold px-3 py-1.5 text-xs rounded-lg")
+                            ).props("flat dense color=positive no-caps").classes("font-bold px-2.5 py-1 text-xs rounded-lg")
                             ui.button(
-                                "Desactivar todos",
+                                "Ninguno",
                                 icon="check_box_outline_blank",
                                 on_click=lambda: cambiar_todos_attach(False),
-                            ).props("flat color=grey no-caps").classes("font-bold px-3 py-1.5 text-xs rounded-lg")
+                            ).props("flat dense color=grey no-caps").classes("font-bold px-2.5 py-1 text-xs rounded-lg")
 
                     contenedor_filtros_attach = ui.element("div").classes(
-                        "w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-start"
+                        "w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 pt-1 items-start"
                     )
+                    contenedor_filtros_attach.visible = False
 
-                # 3. TABLA ÚNICA UNIFICADA: RENDIMIENTO x VENDEDOR (ECONÓMICO + ATTACH + TICKETS DESPLEGABLES)
+                # 3. TABLA ÚNICA UNIFICADA: RENDIMIENTO x VENDEDOR
                 async def exportar_rendimiento_a_portapapeles():
                     es_oscuro = bool(modo_oscuro.value)
                     logo_data_url = obtener_logo_svg_watermark_data_url(es_oscuro)
@@ -1546,22 +1509,21 @@ def main_page():
                     "MC": False,
                 }
 
-                ui.separator().classes("my-1 opacity-20")
-                with ui.row().classes("w-full items-center justify-between flex-wrap gap-3"):
-                    ui.label("RENDIMIENTO x VENDEDOR").classes("text-xl font-bold fx-text")
-                    with ui.row().classes("items-center gap-3 flex-wrap"):
+                with ui.row().classes("w-full items-center justify-between flex-wrap gap-3 pt-1"):
+                    ui.label("RENDIMIENTO x VENDEDOR").classes("text-lg font-bold fx-text tracking-tight")
+                    with ui.row().classes("items-center gap-2.5 flex-wrap"):
                         ui.button(
                             "Copiar imagen",
                             icon="content_copy",
                             on_click=exportar_rendimiento_a_portapapeles,
                         ).props("unelevated color=primary no-caps").classes(
-                            "mm-btn-solid px-4 py-2 text-sm"
+                            "mm-btn-solid px-4 py-1.5 text-sm"
                         ).tooltip("Copiar tabla al portapapeles con sello CONFIDENTIAL")
 
                         activos_init = sum(1 for v in modulos_visibles.values() if v)
-                        with ui.button(f"KPI's ({activos_init}/{len(modulos_visibles)})", icon="view_column").props(
+                        with ui.button(f"Columnas ({activos_init}/{len(modulos_visibles)})", icon="view_column").props(
                             "flat no-caps"
-                        ).classes("mm-btn-outline px-4 py-2 text-sm") as btn_modulos_attach:
+                        ).classes("mm-btn-outline px-3.5 py-1.5 text-sm") as btn_modulos_attach:
                             with ui.menu().props("auto-close=false").classes("mm-menu-card p-3 min-w-[260px]"):
                                 ui.label("Bloques económicos").classes(
                                     "text-[11px] font-bold fx-muted uppercase tracking-wide pb-1"
@@ -1595,9 +1557,41 @@ def main_page():
                                             on_change=lambda e, m=cod_mod: alternar_modulo_rendimiento(m, bool(e.value)),
                                         ).props("dense color=primary").classes("text-xs font-bold fx-text")
 
+                def actualizar_resumen_dpts():
+                    total_dpts = len(attach_state["uids_por_dpt"])
+                    if total_dpts == 0:
+                        lbl_resumen_dpts.text = "Sin datos cargados"
+                        return
+
+                    activos_nombres = []
+                    for dpt_str, uids in attach_state["uids_por_dpt"].items():
+                        marcados = sum(1 for uid in uids if attach_state["checks_vend"][uid].value)
+                        card = attach_state["cards_dpt"].get(dpt_str)
+                        if card is not None:
+                            if marcados > 0:
+                                card.classes(add="mm-dpt-chip-active")
+                            else:
+                                card.classes(remove="mm-dpt-chip-active")
+                        if marcados == len(uids) and marcados > 0:
+                            activos_nombres.append(dpt_str)
+                        elif marcados > 0:
+                            activos_nombres.append(f"{dpt_str} ({marcados}/{len(uids)})")
+
+                    if not activos_nombres:
+                        lbl_resumen_dpts.text = f"0 de {total_dpts} activos"
+                    elif len(activos_nombres) <= 3:
+                        lbl_resumen_dpts.text = f"{', '.join(activos_nombres)} ({len(activos_nombres)}/{total_dpts})"
+                    else:
+                        lbl_resumen_dpts.text = f"{len(activos_nombres)} de {total_dpts} departamentos activos"
+
                 def filtrar_checkboxes_attach():
                     raw = str(buscador_attach_vendedor.value or "").strip().lower()
                     terminos = [t.strip() for t in raw.split(",") if t.strip()]
+
+                    if terminos and not estado["filtros_dpt_expandido"]:
+                        estado["filtros_dpt_expandido"] = True
+                        contenedor_filtros_attach.visible = True
+                        btn_toggle_dpts.props("icon=expand_less")
 
                     for dpt_str, uids in attach_state["uids_por_dpt"].items():
                         coincidencias_dpt = 0
@@ -1645,6 +1639,7 @@ def main_page():
                             attach_state["sincronizando_checks"] = False
 
                 def refrescar_tabla_attach():
+                    actualizar_resumen_dpts()
                     cache = attach_state["filas_cache"]
                     if not cache:
                         tabla_attach.rows = []
@@ -1741,6 +1736,7 @@ def main_page():
                     df_m = attach_state["df_maestro"]
                     if df_m.empty:
                         attach_state["filas_cache"] = []
+                        actualizar_resumen_dpts()
                         with contenedor_filtros_attach:
                             ui.label("Carga un archivo BO en Inicio para detectar los vendedores del periodo.").classes(
                                 "text-xs fx-muted col-span-full"
@@ -1755,20 +1751,21 @@ def main_page():
                             val_inicial = True if activos_cnt == total_cnt else (False if activos_cnt == 0 else None)
 
                             uids_dpt = []
-                            with ui.card().classes("w-full fx-subpanel-inner p-2.5 gap-1") as card_dpt:
+                            with ui.element("div").classes("w-full mm-dpt-chip px-2.5 py-1.5") as card_dpt:
                                 attach_state["cards_dpt"][dpt_str] = card_dpt
-                                chk_dpt = ui.checkbox(
-                                    f"{dpt_str} ({total_cnt})",
-                                    value=val_inicial,
-                                    on_change=lambda e, d=dpt_str: al_cambiar_check_dpt(d, e.value),
-                                ).props("dense color=primary").classes("font-bold text-sm fx-text")
-                                widgets_dpt[dpt_str] = chk_dpt
+                                with ui.row().classes("w-full items-center justify-between no-wrap"):
+                                    chk_dpt = ui.checkbox(
+                                        f"{dpt_str} ({total_cnt})",
+                                        value=val_inicial,
+                                        on_change=lambda e, d=dpt_str: al_cambiar_check_dpt(d, e.value),
+                                    ).props("dense size=xs color=primary").classes("font-bold text-xs fx-text")
+                                    widgets_dpt[dpt_str] = chk_dpt
 
                                 with ui.expansion("Trabajadores", icon="people").props(
-                                    "dense header-class='text-xs fx-muted px-1'"
+                                    "dense header-class='text-[11px] fx-muted px-0.5 py-0 min-h-[24px]'"
                                 ).classes("w-full") as exp_dpt:
                                     attach_state["expansions_dpt"][dpt_str] = exp_dpt
-                                    with ui.column().classes("w-full gap-0.5 pl-1 pr-1 py-1 max-h-48 overflow-y-auto overflow-x-hidden"):
+                                    with ui.column().classes("w-full gap-0.5 pl-1 pr-1 py-1 max-h-44 overflow-y-auto overflow-x-hidden"):
                                         for vend in grp_dpt.itertuples(index=False):
                                             sap_int = int(vend.idSAP)
                                             uid = str(sap_int)
@@ -1790,11 +1787,12 @@ def main_page():
 
                     filtrar_checkboxes_attach()
                     recalcular_cache_attach()
+                    actualizar_resumen_dpts()
 
                 reconstruir_filtros_attach()
 
                 # Barra de totales de la selección actual
-                with ui.card().classes("w-full fx-card mm-kpi-card px-5 py-3"):
+                with ui.card().classes("w-full fx-card px-5 py-2.5"):
                     with ui.row().classes("w-full flex-wrap justify-around gap-4 text-center"):
                         with ui.column().classes("items-center gap-0") as box_tot_ben:
                             ui.label("Total Beneficio Selección").classes("text-xs fx-muted font-bold")
@@ -1868,7 +1866,7 @@ def main_page():
                     if modulo in cajas_totales_modulo:
                         cajas_totales_modulo[modulo].visible = visible
                     activos = sum(1 for v in modulos_visibles.values() if v)
-                    btn_modulos_attach.text = f"KPI's ({activos}/{len(modulos_visibles)})"
+                    btn_modulos_attach.text = f"Columnas ({activos}/{len(modulos_visibles)})"
                     tabla_attach.columns = construir_columnas_rendimiento()
                     tabla_attach.update()
 
@@ -1880,7 +1878,6 @@ def main_page():
                         pagination=30,
                     ).classes("w-full")
 
-                # Slots de celdas compactas (2 líneas) + botón desplegable de tickets + subfila de tickets
                 tabla_attach.add_slot(
                     "body-cell-expand",
                     """
@@ -1890,7 +1887,7 @@ def main_page():
                             round
                             dense
                             flat
-                            class="fx-neg"
+                            class="fx-muted"
                             @click.stop="props.expand = !props.expand; if (props.expand) $parent.$emit('expand_vend', props.row.idSAP)"
                             :icon="props.expand ? 'expand_less' : 'expand_more'"
                         />
@@ -1914,8 +1911,6 @@ def main_page():
                         slot_celda_attach_compacta(col_pct, col_num, col_den, u_verde, u_amarillo),
                     )
 
-                tabla_attach.add_slot("bottom-row", "")
-                # Subfila desplegable con los tickets individuales del vendedor
                 tabla_attach.add_slot(
                     "body-end",
                     """
@@ -2361,7 +2356,7 @@ def main_page():
                     lbl_ticket_id = _tarjeta_kpi(
                         "Nº Global (Único)",
                         "Selecciona un ticket desde Análisis Vendedor",
-                        "fx-accent",
+                        "fx-text",
                         extra_val="!text-lg font-mono",
                     )
 
@@ -2374,7 +2369,7 @@ def main_page():
                         lbl_ticket_fecha = ui.label("-").classes("text-center text-2xl font-bold fx-text whitespace-nowrap")
                         lbl_ticket_vendedor = ui.label("-").classes("text-center text-sm font-medium fx-muted whitespace-nowrap")
 
-                    lbl_ticket_uds = _tarjeta_kpi("Unidades (Ctd)", "0", "fx-accent")
+                    lbl_ticket_uds = _tarjeta_kpi("Unidades (Ctd)", "0", "fx-text")
                     lbl_ticket_total = _tarjeta_kpi("Total Ticket (VK-Brutto)", "0,00 €", "fx-pos")
 
                 cols_ticket = [
