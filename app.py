@@ -1241,7 +1241,7 @@ def main_page():
                             "w-44 mm-logo-wrap flex items-center justify-center shrink-0"
                         )
                     ui.separator().props("vertical color=white").classes("h-8 opacity-40 self-center")
-                    ui.label("Dashboard BO").classes(
+                    ui.label("Dashboard ventas").classes(
                         "text-xl xl:text-2xl font-bold text-white tracking-tight whitespace-nowrap leading-none"
                     )
 
@@ -1278,45 +1278,45 @@ def main_page():
         with ui.tab_panel(tab_inicio).classes("p-0"):
             with contenedor_tab("items-center justify-center py-8 gap-6"):
                 with ui.card().classes("w-full max-w-4xl fx-card mm-kpi-card p-8 gap-4 items-center"):
-                    ui.label("1. Cargar informe principal de BackOffice (BO)").classes("text-2xl font-bold fx-text")
+                    ui.label("1. Cargar informe BO").classes("text-2xl font-bold fx-text")
                     ui.label(
-                        "Arrastra o selecciona el archivo BO (.csv, .xlsx o .xls) para procesar las ventas por departamento, FDP, artículo y vendedor."
+                        "Importa el archivo exportado desde BO para analizar las ventas por departamento"
                     ).classes("text-sm fx-muted text-center max-w-2xl")
 
                     ui.upload(
                         on_upload=cargar_bo,
                         auto_upload=True,
-                        label="Arrastra o selecciona archivo BO (.csv / .xlsx / .xls)",
+                        label="Arrastra o selecciona archivo .csv / .xlsx / .xls de BO",
                     ).props("flat").classes("w-full")
 
-                    lbl_archivo_activo = ui.label("Ningún archivo BO cargado todavía.").classes(
+                    lbl_archivo_activo = ui.label("Ningún archivo .csv / .xlsx / .xls cargado todavía.").classes(
                         "text-xs fx-pill-muted px-4 py-1.5 rounded-full mt-1 font-bold"
                     )
 
                 with ui.row().classes("w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch"):
                     with ui.card().classes("w-full fx-card mm-kpi-card p-6 gap-3 items-center justify-between"):
-                        ui.label("2. Importar archivo TSS (Venta G Cash)").classes("text-lg font-bold fx-text text-center")
+                        ui.label("2. Importar archivo de venta para terceros sin stock (Garantia cash)").classes("text-lg font-bold fx-text text-center")
                         ui.label(
-                            "Suma la columna S (Beneficio) por código de vendedor (columna G) para calcular Venta G Cash."
+                            "Suma la columna S (Beneficio) por vendedor (columna G) para calcular venta garantias cash."
                         ).classes("text-xs fx-muted text-center")
                         ui.upload(
                             on_upload=cargar_tss,
                             auto_upload=True,
-                            label="Seleccionar archivo TSS (.xls / .csv)",
+                            label="Seleccionar archivo ventas terceros sin stock (.xls / .csv)",
                         ).props("flat").classes("w-full")
                         lbl_tss_activo = ui.label("TSS: Sin cargar").classes(
                             "text-xs fx-pill-muted px-3 py-1 rounded-full font-bold"
                         )
 
                     with ui.card().classes("w-full fx-card mm-kpi-card p-6 gap-3 items-center justify-between"):
-                        ui.label("3. Importar archivo SS (Venta G+ Billing)").classes("text-lg font-bold fx-text text-center")
+                        ui.label("3. Importar archivo de venta de suscripciones (Garantia billing)").classes("text-lg font-bold fx-text text-center")
                         ui.label(
-                            "Suma la columna S (Beneficio) por código de vendedor (columna G) para calcular Venta G+ Billing."
+                            "Suma la columna S (Beneficio) por vendedor (columna G) para calcular venta garantias billing."
                         ).classes("text-xs fx-muted text-center")
                         ui.upload(
                             on_upload=cargar_ss,
                             auto_upload=True,
-                            label="Seleccionar archivo SS (.xls / .csv)",
+                            label="Seleccionar archivo garantias suscripciones (.xls / .csv)",
                         ).props("flat").classes("w-full")
                         lbl_ss_activo = ui.label("SS: Sin cargar").classes(
                             "text-xs fx-pill-muted px-3 py-1 rounded-full font-bold"
@@ -1738,7 +1738,7 @@ def main_page():
                         attach_state["filas_cache"] = []
                         actualizar_resumen_dpts()
                         with contenedor_filtros_attach:
-                            ui.label("Carga un archivo BO en Inicio para detectar los vendedores del periodo.").classes(
+                            ui.label("Carga un archivo desde BO en Inicio para detectar los vendedores del periodo.").classes(
                                 "text-xs fx-muted col-span-full"
                             )
                         return
@@ -2436,7 +2436,7 @@ def main_page():
 if __name__ in {"__main__", "__mp_main__"}:
     try:
         ui.run(
-            title="Analizador DPT × FDP",
+            title="Analisis venta MediaMarkt",
             favicon=str(ASSETS_DIR / "app_icon.ico"),
             native=True,
             reload=False,
