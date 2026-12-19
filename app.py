@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 from nicegui import app, events, run, ui
 from core.bo_processor import procesar_bo
+from core.calculadora_diaria import calcular_cuadro_diario, parsear_datos_diarios
 from core.db_manager import (
     eliminar_vendedor_departamento,
     guardar_articulos_lote,
@@ -505,6 +506,7 @@ def main_page():
     estado = {
         "df_lineas": pd.DataFrame(),
         "df_fecha": pd.DataFrame(),
+        "df_diario": pd.DataFrame(),
         "df_tss": pd.DataFrame(),
         "df_ss": pd.DataFrame(),
         "df_filtrado_bo": pd.DataFrame(),
@@ -524,13 +526,16 @@ def main_page():
         "tab_gestion_vend_visible": False,
         "gestion_dpt_abierta": False,
         "tab_gestion_dpt_visible": False,
+        "tab_calc_diaria_visible": False,
+        "tab_attach_diario_visible": False,
+        "tab_venta_diaria_visible": False,
         "otros_vend_expandido": True,
         "filtros_dpt_expandido": False,
         "saps_eliminados": set(),
     }
 
     def liberar_memoria_cliente():
-        for clave in ("df_lineas", "df_fecha", "df_tss", "df_ss", "df_filtrado_bo"):
+        for clave in ("df_lineas", "df_fecha", "df_diario", "df_tss", "df_ss", "df_filtrado_bo"):
             estado[clave] = pd.DataFrame()
         estado["indices_tickets"].clear()
         estado["indices_vendedores"].clear()
@@ -1004,7 +1009,39 @@ def main_page():
             estado["gestion_dpt_abierta"] or en_bloque_vendedores,
         )
 
-        if actual in (tab_gestion_vend, "Gestión Vendedores"):
+        en_bloque_seguimiento = actual in (
+            tab_seguimiento,
+            tab_calc_diaria,
+            tab_attach_diario,
+            tab_venta_diaria,
+            "Seguimiento Diario",
+            "Calculadora diaria",
+            "Attach diario",
+            "Venta x vendedor",
+        )
+        _establecer_visibilidad_tab(
+            tab_calc_diaria, "tab_calc_diaria_visible", "tab-calc-diaria-oculta", en_bloque_seguimiento
+        )
+        _establecer_visibilidad_tab(
+            tab_attach_diario, "tab_attach_diario_visible", "tab-attach-diario-oculta", en_bloque_seguimiento
+        )
+        _establecer_visibilidad_tab(
+            tab_venta_diaria, "tab_venta_diaria_visible", "tab-venta-diaria-oculta", en_bloque_seguimiento
+        )
+
+        if en_bloque_vendedores or estado["gestion_vend_abierta"] or estado["gestion_dpt_abierta"]:
+            grp_vendedores.classes(add="tab-group-active")
+        else:
+            grp_vendedores.classes(remove="tab-group-active")
+
+        if en_bloque_seguimiento:
+            grp_seguimiento.classes(add="tab-group-active")
+        else:
+            grp_seguimiento.classes(remove="tab-group-active")
+
+        if actual in (tab_calc_diaria, "Calculadora diaria"):
+            refrescar_calc_diaria()
+        elif actual in (tab_gestion_vend, "Gestión Vendedores"):
             refrescar_gestion_vendedores_ui()
         elif actual in (tab_gestion_dpt, "Gestión Departamentos"):
             refrescar_gestion_departamentos_ui()
@@ -1248,12 +1285,24 @@ def main_page():
                 with ui.row().classes("items-center gap-3 no-wrap shrink-0"):
                     with ui.tabs().classes("pill-tabs") as tabs:
                         tab_inicio = ui.tab("Inicio", icon="home")
+
+                        with ui.element("div").classes("tab-group") as grp_seguimiento:
+                            tab_seguimiento = ui.tab("Seguimiento Diario", icon="today")
+                            tab_calc_diaria = ui.tab("Calculadora diaria", icon="calculate").classes("tab-calc-diaria-oculta")
+                            tab_attach_diario = ui.tab("Attach diario", icon="trending_up").classes("tab-attach-diario-oculta")
+                            tab_venta_diaria = ui.tab("Venta x vendedor", icon="person_search").classes("tab-venta-diaria-oculta")
+
                         tab_analisis = ui.tab("Análisis BO", icon="analytics")
-                        tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
-                        tab_gestion_vend = ui.tab("Gestión Vendedores", icon="manage_accounts").classes("tab-gestion-oculta")
-                        tab_gestion_dpt = ui.tab("Gestión Departamentos", icon="account_tree").classes("tab-dpt-oculta")
-                        tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
+
+                        with ui.element("div").classes("tab-group") as grp_vendedores:
+                            tab_vendedor = ui.tab("Análisis Vendedor", icon="badge")
+                            tab_gestion_vend = ui.tab("Gestión Vendedores", icon="manage_accounts").classes("tab-gestion-oculta")
+                            tab_gestion_dpt = ui.tab("Gestión Departamentos", icon="account_tree").classes("tab-dpt-oculta")
+                            tab_ticket = ui.tab("Detalle Ticket", icon="receipt_long").classes("tab-ticket-oculta")
+
                         tab_catalogo = ui.tab("Lista FDPs", icon="storage")
+
+                        
 
                     btn_tema = (
                         ui.button(icon="dark_mode", on_click=alternar_tema)
@@ -1321,6 +1370,229 @@ def main_page():
                         lbl_ss_activo = ui.label("SS: Sin cargar").classes(
                             "text-xs fx-pill-muted px-3 py-1 rounded-full font-bold"
                         )
+
+        # PESTAÑA 1B: SEGUIMIENTO DIARIO Y SUBPESTAÑAS
+        with ui.tab_panel(tab_seguimiento).classes("p-0"):
+            with contenedor_tab("items-center justify-center py-16"):
+                ui.label("WIP").classes("text-3xl font-bold fx-muted")
+
+      # CALCULADORA DIARIA (DATOS DIARIOS POR FDP)
+        with ui.tab_panel(tab_calc_diaria).classes("p-0"):
+            with contenedor_tab("gap-4"):
+                with ui.card().classes("w-full fx-card p-4 gap-3"):
+                    with ui.row().classes("w-full items-center justify-between flex-wrap gap-3"):
+                        ui.label("SEGUIMIENTO KPI's · CALCULADORA DIARIA").classes("text-lg font-bold fx-text")
+                        with ui.row().classes("items-center gap-2"):
+                            ui.button(
+                                "Calcular",
+                                icon="calculate",
+                                on_click=lambda: cargar_datos_diarios_texto(),
+                            ).props("unelevated color=primary no-caps").classes("mm-btn-solid px-4 text-sm")
+                            ui.button(
+                                "Recalcular objetivos",
+                                icon="refresh",
+                                on_click=lambda: refrescar_calc_diaria(),
+                            ).props("flat no-caps").classes("mm-btn-outline px-4 text-sm")
+
+                    with ui.element("div").classes("w-full") as wrap_datos_diarios:
+                        exp_datos_diarios = (
+                            ui.expansion(
+                                "Datos diarios por FDP (pasa el cursor para editar)",
+                                icon="edit_note",
+                                value=True,
+                            )
+                            .props("dense header-class='text-xs font-bold fx-muted px-2 py-1 min-h-[32px]'")
+                            .classes("w-full fx-subpanel-inner rounded-lg")
+                        )
+                        with exp_datos_diarios:
+                            in_datos_diarios = (
+                                ui.textarea(
+                                    placeholder="Pega aquí los datos diarios por FDP (separados por tabuladores)",
+                                )
+                                .props("outlined dense rows=4")
+                                .classes("w-full mm-input font-mono text-xs pt-1")
+                            )
+
+                    wrap_datos_diarios.on("mouseenter", lambda: exp_datos_diarios.set_value(True))
+                    wrap_datos_diarios.on(
+                        "mouseleave",
+                        lambda: exp_datos_diarios.set_value(False) if not estado["df_diario"].empty else None,
+                    )
+
+                    with ui.row().classes("w-full grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5"):
+                        calc_obj_venta = ui.number("Obj. Venta (€)", value=164000, format="%.0f").props("outlined dense").classes("mm-input")
+                        calc_obj_gplus_pct = ui.number("Obj. G+ (%)", value=2.8, format="%.2f").props("outlined dense").classes("mm-input")
+                        calc_obj_trc_pct = ui.number("Obj. TRC (%)", value=10.0, format="%.1f").props("outlined dense").classes("mm-input")
+                        calc_imp_fin = ui.number("Importe Financiado (€)", value=0, format="%.0f").props("outlined dense").classes("mm-input")
+                        calc_obj_repsol = ui.number("Obj. Repsol", value=0, format="%.0f").props("outlined dense").classes("mm-input")
+                        calc_vta_repsol = ui.number("Venta Repsol", value=0, format="%.0f").props("outlined dense").classes("mm-input")
+
+                contenedor_calc_diaria = ui.column().classes("w-full gap-4")
+
+                def _mapa_fdp_dpt() -> dict[int, int]:
+                    df_cat = obtener_catalogo()
+                    if df_cat.empty:
+                        return {}
+                    return dict(zip(df_cat["fdp"].astype(int), df_cat["dpt"].astype(int)))
+
+                def cargar_datos_diarios_texto():
+                    texto = str(in_datos_diarios.value or "").strip()
+                    if not texto:
+                        ui.notify("Pega primero los datos diarios en el cuadro de texto", type="warning")
+                        return
+                    df_d = parsear_datos_diarios(texto, mapa_fdp_dpt=_mapa_fdp_dpt())
+                    if df_d.empty:
+                        ui.notify("No se detectaron filas válidas con código FDP", type="warning")
+                        return
+                    estado["df_diario"] = df_d
+                    in_datos_diarios.value = ""  # <-- Limpia el cuadro de texto tras calcular
+                    exp_datos_diarios.set_value(False)
+                    refrescar_calc_diaria()
+                    ui.notify(f"Cargadas {len(df_d)} FDPs del informe diario", type="positive")
+                    exp_datos_diarios.set_value(False)
+                    refrescar_calc_diaria()
+                    ui.notify(f"Cargadas {len(df_d)} FDPs del informe diario", type="positive", group=False)
+
+                def _color_ratio(val: float, obj: float) -> str:
+                    if val >= obj:
+                        return "fx-pos"
+                    if val >= obj * 0.8:
+                        return "fx-warn"
+                    return "fx-neg"
+
+                def refrescar_calc_diaria():
+                    res = calcular_cuadro_diario(
+                        estado["df_diario"],
+                        obj_venta=float(calc_obj_venta.value or 0.0),
+                        obj_beneficio_gplus_pct=float(calc_obj_gplus_pct.value or 0.0) / 100.0,
+                        obj_trc_pct=float(calc_obj_trc_pct.value or 0.0) / 100.0,
+                        importe_financiado=float(calc_imp_fin.value or 0.0),
+                        obj_repsol=float(calc_obj_repsol.value or 0.0),
+                        venta_repsol=float(calc_vta_repsol.value or 0.0),
+                    )
+                    k = res["kpis"]
+                    contenedor_calc_diaria.clear()
+                    with contenedor_calc_diaria:
+                        # Fila superior de KPIs principales
+                        with ui.row().classes("w-full grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch"):
+                            with ui.card().classes("fx-card mm-kpi-card p-3.5 gap-1"):
+                                ui.label("OBJETIVO VENTA vs BRUTA").classes("text-[11px] font-bold fx-muted uppercase")
+                                ui.label(f"{formatear_euros(k['venta_bruta'])} / {formatear_euros(k['obj_venta'])}").classes("text-base font-bold fx-text")
+                                ui.label(f"Neto: {formatear_euros(k['venta_neta'])} · Desv: {formatear_pct(k['desv_venta'] * 100)}").classes(
+                                    f"text-xs font-bold {'fx-pos' if k['desv_venta'] >= 0 else 'fx-neg'}"
+                                )
+
+                            with ui.card().classes("fx-card mm-kpi-card p-3.5 gap-1"):
+                                ui.label("BENEFICIO G+ / % GARANTÍAS").classes("text-[11px] font-bold fx-muted uppercase")
+                                ui.label(f"{formatear_euros(k['beneficio_gplus'])}").classes("text-base font-bold fx-pos")
+                                ui.label(f"Obj: {formatear_euros(k['obj_beneficio_gplus'])} · % Gar: {formatear_pct(k['pct_garantias'] * 100)}").classes(
+                                    f"text-xs font-bold {_color_ratio(k['pct_garantias'], float(calc_obj_gplus_pct.value or 0.0) / 100.0)}"
+                                )
+
+                            with ui.card().classes("fx-card mm-kpi-card p-3.5 gap-1"):
+                                ui.label("TRC (FINANCIACIÓN)").classes("text-[11px] font-bold fx-muted uppercase")
+                                ui.label(f"{formatear_pct(k['pct_trc'] * 100)} (Obj {formatear_pct(k['obj_trc_pct'] * 100)})").classes(
+                                    f"text-base font-bold {_color_ratio(k['pct_trc'], k['obj_trc_pct'])}"
+                                )
+                                ui.label(f"Financiado: {formatear_euros(k['importe_financiado'])} · Desv: {formatear_euros(k['desv_financiado_eur'])}").classes("text-xs fx-muted")
+
+                            with ui.card().classes("fx-card mm-kpi-card p-3.5 gap-1"):
+                                ui.label("ATTACHABLE McAfee / Office").classes("text-[11px] font-bold fx-muted uppercase")
+                                ui.label(f"{k['uds_mcafee']} uds ({formatear_pct(k['pct_mcafee'] * 100)})").classes(
+                                    f"text-base font-bold {_color_ratio(k['pct_mcafee'], k['obj_mcafee_pct'])}"
+                                )
+                                ui.label(f"Base: {k['attachable_mc']} · Obj: {k['obj_mc_uds']:.0f} · Office 365: {k['uds_office']}").classes("text-xs fx-muted")
+
+                        # Bloques centrales: Unidades, Protectores / Arranques y Powerbank / Precarga
+                        with ui.row().classes("w-full grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch"):
+                            with ui.card().classes("fx-card p-3.5 gap-1.5"):
+                                ui.label("VENTA UNIDADES").classes("text-xs font-bold fx-muted uppercase")
+                                for etq, val in (
+                                    ("SMARTPHONE", k["uds_sp"]),
+                                    ("TABLETS", k["uds_tb"]),
+                                    ("SMARTWATCH", k["uds_sw"]),
+                                    ("UNIDADES PC", k["uds_pc"]),
+                                ):
+                                    with ui.row().classes("w-full justify-between items-center text-sm border-b border-black/5 dark:border-white/5 py-0.5"):
+                                        ui.label(etq).classes("fx-text font-semibold")
+                                        ui.label(str(val)).classes("font-bold fx-info")
+
+                            with ui.card().classes("fx-card p-3.5 gap-1.5"):
+                                ui.label("PROTECTORES Y ARRANQUES").classes("text-xs font-bold fx-muted uppercase")
+                                for p in k["protectores"]:
+                                    with ui.row().classes("w-full justify-between items-center text-sm border-b border-black/5 dark:border-white/5 py-0.5"):
+                                        ui.label(f"{p['nombre']} (Obj {int(p['obj']*100)}%)").classes("fx-text font-semibold")
+                                        ui.label(f"{p['uds']} uds · {formatear_pct(p['ratio'] * 100)}").classes(
+                                            f"font-bold {_color_ratio(p['ratio'], p['obj'])}"
+                                        )
+                                arr = k["arranques"]
+                                with ui.row().classes("w-full justify-between items-center text-sm pt-0.5"):
+                                    ui.label(f"ARRANQUES (Obj {int(arr['obj_pct']*100)}%)").classes("fx-text font-semibold")
+                                    ui.label(f"{arr['uds']} uds · {formatear_pct(arr['ratio'] * 100)} · {formatear_euros(arr['venta'])}").classes(
+                                        f"font-bold {_color_ratio(arr['ratio'], arr['obj_pct'])}"
+                                    )
+
+                            with ui.card().classes("fx-card p-3.5 gap-1.5"):
+                                ui.label("POWERBANK / PRECARGA / SERVICIOS").classes("text-xs font-bold fx-muted uppercase")
+                                with ui.row().classes("w-full justify-between text-sm border-b border-black/5 dark:border-white/5 py-0.5"):
+                                    ui.label("POWERBANK").classes("fx-text font-semibold")
+                                    ui.label(f"{k['uds_pb']} uds · {formatear_euros(k['venta_pb'])}").classes("font-bold fx-text")
+                                with ui.row().classes("w-full justify-between text-sm border-b border-black/5 dark:border-white/5 py-0.5"):
+                                    ui.label("PRECARGA").classes("fx-text font-semibold")
+                                    ui.label(f"{k['uds_precarga']} uds · {formatear_pct(k['attach_precarga'] * 100)}").classes("font-bold fx-text")
+                                with ui.row().classes("w-full justify-between text-sm pt-0.5"):
+                                    ui.label("REPSOL").classes("fx-text font-semibold")
+                                    ui.label(f"{int(k['venta_repsol'])} / Obj {int(k['obj_repsol'])}").classes("font-bold fx-text")
+
+                        # Tabla de departamentos con Profit real y objetivos
+                        filas_tabla = []
+                        for f in res["departamentos"]:
+                            filas_tabla.append({
+                                "departamento": f["departamento"],
+                                "planta": f"P{f['planta']}",
+                                "venta_bruta_txt": formatear_euros(f["venta_bruta"]),
+                                "venta_neta_txt": formatear_euros(f["venta_neta"]),
+                                "venta_gplus_txt": formatear_euros(f["venta_gplus"]),
+                                "profit": f["profit"],
+                                "profit_txt": formatear_euros(f["profit"]),
+                                "profit_rate": f["profit_rate"],
+                                "profit_rate_txt": formatear_pct(f["profit_rate"] * 100),
+                                "num_garantias": f["num_garantias"],
+                                "attachable": f["attachable"],
+                                "ar_pct_txt": formatear_pct(f["ar_pct"] * 100),
+                                "obj_ratio_txt": formatear_pct(f["obj_ratio_gplus"] * 100),
+                                "obj_eur_txt": formatear_euros(f["obj_eur_gplus"]),
+                                "peso_txt": formatear_pct(f["peso_ratio"] * 100),
+                            })
+
+                        cols_calc = [
+                            {"name": "planta", "label": "Planta", "field": "planta", "align": "center"},
+                            {"name": "departamento", "label": "Departamento", "field": "departamento", "align": "left"},
+                            {"name": "venta_bruta_txt", "label": "Venta Bruta", "field": "venta_bruta_txt", "align": "right"},
+                            {"name": "venta_neta_txt", "label": "Venta Neta", "field": "venta_neta_txt", "align": "right"},
+                            {"name": "venta_gplus_txt", "label": "Venta G+", "field": "venta_gplus_txt", "align": "right"},
+                            {"name": "profit", "label": "Profit G+", "field": "profit", "align": "right"},
+                            {"name": "profit_rate", "label": "Profit Rate", "field": "profit_rate", "align": "right"},
+                            {"name": "num_garantias", "label": "Nº Gar.", "field": "num_garantias", "align": "right"},
+                            {"name": "attachable", "label": "Attachable", "field": "attachable", "align": "right"},
+                            {"name": "ar_pct_txt", "label": "AR %", "field": "ar_pct_txt", "align": "right"},
+                            {"name": "obj_ratio_txt", "label": "Obj. Ratio G+", "field": "obj_ratio_txt", "align": "right"},
+                            {"name": "obj_eur_txt", "label": "Obj. € G+", "field": "obj_eur_txt", "align": "right"},
+                            {"name": "peso_txt", "label": "Peso %", "field": "peso_txt", "align": "right"},
+                        ]
+                        t_calc = ui.table(columns=cols_calc, rows=filas_tabla, row_key="departamento", pagination=20).classes("w-full")
+                        t_calc.add_slot("body-cell-profit", slot_numero("profit", "fx-pos"))
+                        t_calc.add_slot("body-cell-profit_rate", slot_numero("profit_rate", "fx-pos"))
+
+                refrescar_calc_diaria()
+
+        with ui.tab_panel(tab_attach_diario).classes("p-0"):
+            with contenedor_tab("items-center justify-center py-16"):
+                ui.label("WIP").classes("text-3xl font-bold fx-muted")
+
+        with ui.tab_panel(tab_venta_diaria).classes("p-0"):
+            with contenedor_tab("items-center justify-center py-16"):
+                ui.label("WIP").classes("text-3xl font-bold fx-muted")
 
         # PESTAÑA 2: ANÁLISIS BO
         with ui.tab_panel(tab_analisis).classes("p-0"):
@@ -1403,7 +1675,6 @@ def main_page():
         # PESTAÑA 3: ANÁLISIS POR VENDEDOR (TABLA ÚNICA COMPACTA)
         with ui.tab_panel(tab_vendedor).classes("p-0"):
             with contenedor_tab("gap-4"):
-                # 1. TARJETAS KPI SUPERIORES (JERARQUÍA NEUTRA + VERDE PARA INGRESOS/BENEFICIO)
                 with ui.row().classes("w-full grid grid-cols-1 md:grid-cols-4 gap-4 items-stretch"):
                     kpi_vend_venta = _tarjeta_kpi(
                         "Venta Total Vendedores", "0,00 €", "fx-pos", extra_card="h-full w-full", compacta=True
@@ -1418,7 +1689,6 @@ def main_page():
                         "Beneficio Generado", "0,00 €", "fx-pos", extra_card="h-full w-full", compacta=True
                     )
 
-                # 2. FILTRO COMPACTO Y COLAPSABLE POR DEPARTAMENTO Y TRABAJADORES
                 attach_state = {
                     "df_maestro": obtener_maestro_vendedores_activos_archivo(),
                     "dpts_vendedor": obtener_departamentos_vendedor(),
@@ -1485,7 +1755,6 @@ def main_page():
                     )
                     contenedor_filtros_attach.visible = False
 
-                # 3. TABLA ÚNICA UNIFICADA: RENDIMIENTO x VENDEDOR
                 async def exportar_rendimiento_a_portapapeles():
                     es_oscuro = bool(modo_oscuro.value)
                     logo_data_url = obtener_logo_svg_watermark_data_url(es_oscuro)
@@ -1791,7 +2060,6 @@ def main_page():
 
                 reconstruir_filtros_attach()
 
-                # Barra de totales de la selección actual
                 with ui.card().classes("w-full fx-card px-5 py-2.5"):
                     with ui.row().classes("w-full flex-wrap justify-around gap-4 text-center"):
                         with ui.column().classes("items-center gap-0") as box_tot_ben:
